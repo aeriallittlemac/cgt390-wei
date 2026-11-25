@@ -1,62 +1,57 @@
-# I Wanna Be — Community Platform
+# I Wanna Be Board
 
-Next.js (App Router) + Supabase. News, an anonymous message board, and fan events
-for the video game **I Wanna Be**.
+A modernized, anonymous, 4chan-style imageboard for the **I Wanna Be** indie game
+community. Next.js (App Router) + Postgres.
 
-See [`PLAN.md`](./PLAN.md) for the full architecture and phased build plan.
+See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
 
 ## Status
 
-**Phase 0 — Foundation** (current): scaffold, Supabase auth wiring, `/admin` gate,
-DB schema + RLS, placeholder pages for all three sections.
-
-## Requirements
-
-- **Node.js 20+ LTS** — install from <https://nodejs.org> if `node -v` fails.
+- ✅ **M1:** board list, bump-ordered catalog, thread view (greentext, `>>quotes`,
+  hover previews, backlinks)
+- ✅ **M2:** posting threads/replies with images, tripcodes, verified-dev badge, bump/sage,
+  bump + thread limits → archive, cooldowns, inline anchored reply box, polling
+- ⬜ M3 archive search · ⬜ M4 animation/art pass · ⬜ M5 usability test
 
 ## Local development
 
+Requires **Node 20+**. No accounts or env vars needed: without `DATABASE_URL` the app
+uses PGlite (Postgres in WASM) at `.data/pglite` and stores uploads in `.data/uploads`.
+
 ```bash
 npm install
-cp .env.example .env.local          # fill from your Supabase project settings
-# apply the schema — either:
-#   a) paste supabase/migrations/0001_init.sql into the Supabase SQL Editor, or
-#   b) npm run db:push               (needs DATABASE_URL set)
-npm run dev                          # http://localhost:3000
+npm run dev              # http://localhost:3000
 ```
 
-### Make yourself an admin
+- Reset local data: stop the server, delete `.data/`.
+- Verify a dev tripcode (stop the dev server first; PGlite is single-process):
+  post once as `Name#secret`, copy the `!xxxxxxxxxx` shown, then
+  `npm run trip:verify -- '!xxxxxxxxxx' 'Lead dev'` (`--list`, `--remove` also work).
+- `npm run typecheck` runs TypeScript checks.
 
-Sign in once at `/login`, then in the Supabase SQL Editor:
+## Deployment (Vercel + Supabase)
 
-```sql
-update profiles set role = 'admin' where id = '<your-auth-user-id>';
-```
-
-## Deployment (course baseline)
-
-1. **Push to GitHub** — commit to `main` of the course repo; confirm the commit on GitHub.
-2. **Import into Vercel** — vercel.com → sign in with GitHub → Add New → Project →
-   import this repo → keep the detected Next.js settings → Deploy.
-3. **Connect Supabase** — in the Vercel project, add Supabase via the Vercel
-   Marketplace (or connect the course Supabase project). Confirm these env vars
-   reach the deployment:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-4. **Apply the schema** to the Supabase project (`supabase/migrations/0001_init.sql`).
-5. **Set the Supabase Auth redirect URL** to `https://<your-vercel-domain>/auth/callback`
-   (Supabase → Authentication → URL Configuration).
-6. **Redeploy** so the app picks up the environment variables.
+1. Push `main`; import the repo into Vercel.
+2. Set env vars: `DATABASE_URL` (Supabase pooled connection string),
+   `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (uploads to the
+   `board-attachments` bucket), `POSTER_HASH_SALT`, `TRIPCODE_SALT`.
+3. In the Supabase SQL editor run, in order: `supabase/migrations/0001_init.sql`,
+   `0002_board_v1.sql`, `0002_board_v1.rls.sql`, `0003_boards_lore_fanart_speedrun.sql`, `0004_fanart_description.sql`.
+4. Redeploy.
 
 ## Project layout
 
 ```
-content/news/                 MDX articles (Phase 1)
-src/app/                      routes: /, /news, /board, /events, /login, /admin
-src/app/auth/callback/        magic-link code exchange
-src/lib/supabase/             browser / server / middleware / service-role clients
-src/db/                       Drizzle schema + connection
-supabase/migrations/          canonical SQL (tables, RLS, triggers, storage buckets)
-src/middleware.ts             session refresh + /admin guard
+src/app/                    / (boards), /board/[slug] (catalog), /board/[slug]/thread/[no]
+src/app/board/actions.ts    createThread / createReply server actions
+src/app/p/[no]              permalink → thread#post
+src/app/api/post/[no]       JSON for cross-thread hover previews
+src/app/media/[file]        local-dev attachment serving
+src/components/board/       catalog card, thread view, post card, quote links, forms
+src/lib/board/              queries, identity/tripcodes, image pipeline, storage, body parser
+src/db/                     Drizzle schema + driver selection (Postgres / PGlite)
+supabase/migrations/        canonical SQL
+scripts/verify-trip.mjs     mark a tripcode as a verified dev
 ```
+
+News/Events/auth scaffolding (`/news`, `/events`, `/login`, `/admin`) is parked for post-v1.

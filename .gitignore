@@ -16,5 +16,8 @@ node_modules
 npm-debug.log*
 
 .vercel
+
+# local PGlite database + uploaded attachments
+.data/
 next-env.d.ts
 *.tsbuildinfo

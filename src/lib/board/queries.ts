@@ -1,0 +1,179 @@
+import "server-only";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { getDb } from "@/db";
+import { boards, posts, threads, verifiedTripcodes, type AttachmentMeta } from "@/db/schema";
+import type { PublicPost } from "./format";
+
+export type BoardSummary = Awaited<ReturnType<typeof listBoards>>[number];
+export type CatalogThread = Awaited<ReturnType<typeof getCatalog>>[number];
+export type ThreadPage = NonNullable<Awaited<ReturnType<typeof getThreadByOpNo>>>;
+
+export async function listBoards() {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      slug: boards.slug,
+      name: boards.name,
+      description: boards.description,
+      theme: boards.theme,
+      // Correlated subqueries: reference the outer row as "boards"."id" explicitly
+      // (an interpolated column renders unqualified and binds to the inner table).
+      threadCount: sql<number>`(select count(*)::int from threads t where t.board_id = "boards"."id" and not t.is_archived)`,
+      postCount: sql<number>`(select count(*)::int from posts p where p.board_id = "boards"."id" and p.deleted_at is null)`,
+      postsToday: sql<number>`(select count(*)::int from posts p where p.board_id = "boards"."id" and p.created_at > now() - interval '24 hours')`,
+      lastBump: sql<string | null>`(select max(t.last_bumped_at)::text from threads t where t.board_id = "boards"."id")`,
+    })
+    .from(boards)
+    .orderBy(asc(boards.sortOrder), asc(boards.name));
+  return rows;
+}
+
+export async function getBoard(slug: string) {
+  const db = await getDb();
+  const [board] = await db.select().from(boards).where(eq(boards.slug, slug)).limit(1);
+  return board ?? null;
+}
+
+/** Live (non-archived) threads in bump order, pinned first, with their OP. */
+export async function getCatalog(boardId: string) {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      subject: threads.subject,
+      tags: threads.tags,
+      replyCount: threads.replyCount,
+      imageCount: threads.imageCount,
+      isPinned: threads.isPinned,
+      isLocked: threads.isLocked,
+      lastBumpedAt: threads.lastBumpedAt,
+      createdAt: threads.createdAt,
+      opNo: posts.id,
+      opBody: posts.body,
+      opName: posts.posterName,
+      opTrip: posts.tripcode,
+      opIsDev: posts.isDev,
+      thumbUrl: posts.attachmentThumbUrl,
+      imageMeta: posts.attachmentMeta,
+    })
+    .from(threads)
+    .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true)))
+    .where(and(eq(threads.boardId, boardId), eq(threads.isArchived, false)))
+    .orderBy(desc(threads.isPinned), desc(threads.lastBumpedAt));
+  return rows.map((r) => ({
+    ...r,
+    lastBumpedAt: r.lastBumpedAt.toISOString(),
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+/** Locate any post by its public number (for /p/[no] and hover previews). */
+export async function getPostLocation(no: number) {
+  const db = await getDb();
+  const [row] = await db
+    .select({ threadId: posts.threadId, boardSlug: boards.slug, deleted: posts.deletedAt })
+    .from(posts)
+    .innerJoin(boards, eq(boards.id, posts.boardId))
+    .where(eq(posts.id, no))
+    .limit(1);
+  if (!row || row.deleted) return null;
+  const [op] = await db
+    .select({ no: posts.id })
+    .from(posts)
+    .where(and(eq(posts.threadId, row.threadId), eq(posts.isOp, true)))
+    .limit(1);
+  if (!op) return null;
+  return { boardSlug: row.boardSlug, opNo: op.no };
+}
+
+const publicPostColumns = {
+  no: posts.id,
+  isOp: posts.isOp,
+  name: posts.posterName,
+  tripcode: posts.tripcode,
+  isDev: posts.isDev,
+  devLabel: verifiedTripcodes.label,
+  body: posts.body,
+  createdAt: posts.createdAt,
+  url: posts.attachmentUrl,
+  thumbUrl: posts.attachmentThumbUrl,
+  meta: posts.attachmentMeta,
+};
+
+type PublicPostRow = {
+  no: number;
+  isOp: boolean;
+  name: string;
+  tripcode: string | null;
+  isDev: boolean;
+  devLabel: string | null;
+  body: string;
+  createdAt: Date;
+  url: string | null;
+  thumbUrl: string | null;
+  meta: AttachmentMeta | null;
+};
+
+function toPublicPost(r: PublicPostRow): PublicPost {
+  return {
+    no: r.no,
+    isOp: r.isOp,
+    name: r.name,
+    tripcode: r.tripcode,
+    isDev: r.isDev,
+    devLabel: r.isDev ? r.devLabel : null,
+    body: r.body,
+    createdAt: r.createdAt.toISOString(),
+    image:
+      r.url && r.thumbUrl && r.meta
+        ? {
+            url: r.url,
+            thumbUrl: r.thumbUrl,
+            name: r.meta.name,
+            size: r.meta.size,
+            width: r.meta.width,
+            height: r.meta.height,
+          }
+        : null,
+  };
+}
+
+export async function getPublicPost(no: number): Promise<PublicPost | null> {
+  const db = await getDb();
+  const [row] = await db
+    .select(publicPostColumns)
+    .from(posts)
+    .leftJoin(verifiedTripcodes, eq(verifiedTripcodes.tripcode, posts.tripcode))
+    .where(and(eq(posts.id, no), isNull(posts.deletedAt)))
+    .limit(1);
+  return row ? toPublicPost(row) : null;
+}
+
+/** Thread addressed by its OP's post number. Returns null if `opNo` isn't an OP. */
+export async function getThreadByOpNo(boardId: string, opNo: number) {
+  const db = await getDb();
+  const [thread] = await db
+    .select({
+      id: threads.id,
+      subject: threads.subject,
+      tags: threads.tags,
+      replyCount: threads.replyCount,
+      imageCount: threads.imageCount,
+      isPinned: threads.isPinned,
+      isLocked: threads.isLocked,
+      isArchived: threads.isArchived,
+    })
+    .from(threads)
+    .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true)))
+    .where(and(eq(threads.boardId, boardId), eq(posts.id, opNo)))
+    .limit(1);
+  if (!thread) return null;
+
+  const rows = await db
+    .select(publicPostColumns)
+    .from(posts)
+    .leftJoin(verifiedTripcodes, eq(verifiedTripcodes.tripcode, posts.tripcode))
+    .where(and(eq(posts.threadId, thread.id), isNull(posts.deletedAt)))
+    .orderBy(asc(posts.id));
+
+  return { ...thread, opNo, posts: rows.map(toPublicPost) };
+}

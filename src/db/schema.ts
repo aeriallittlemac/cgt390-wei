@@ -103,8 +103,28 @@ export const boards = pgTable("boards", {
   sortOrder: integer("sort_order").notNull().default(0),
   bumpLimit: integer("bump_limit").notNull().default(300),
   threadLimit: integer("thread_limit").notNull().default(150),
+  allowedTags: text("allowed_tags").array().notNull().default([]),
+  theme: jsonb("theme").$type<BoardTheme>().notNull().default({}),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export type BoardTheme = {
+  accent?: string;
+  accentLight?: string;
+  accentAlt?: string;
+  accentAltLight?: string;
+  motif?: string;
+};
+export type AttachmentMeta = {
+  name: string;
+  mime: string;
+  size: number;
+  width: number;
+  height: number;
+};
+
+// NOTE: `search` tsvector columns on threads/posts are GENERATED in SQL and
+// deliberately omitted here; query them with raw `sql` (M3).
 
 export const threads = pgTable(
   "threads",
@@ -114,12 +134,15 @@ export const threads = pgTable(
       .notNull()
       .references(() => boards.id, { onDelete: "cascade" }),
     subject: text("subject").notNull().default(""),
+    tags: text("tags").array().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     lastBumpedAt: timestamp("last_bumped_at", { withTimezone: true }).notNull().defaultNow(),
     replyCount: integer("reply_count").notNull().default(0),
+    imageCount: integer("image_count").notNull().default(0),
     isPinned: boolean("is_pinned").notNull().default(false),
     isLocked: boolean("is_locked").notNull().default(false),
     isArchived: boolean("is_archived").notNull().default(false),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
   },
   (t) => ({
     boardBump: index("threads_board_bump_idx").on(t.boardId, t.lastBumpedAt),
@@ -138,10 +161,13 @@ export const posts = pgTable(
       .references(() => boards.id, { onDelete: "cascade" }),
     posterName: text("poster_name").notNull().default("Anonymous"),
     tripcode: text("tripcode"),
+    isDev: boolean("is_dev").notNull().default(false),
     body: text("body").notNull(),
     attachmentUrl: text("attachment_url"),
     attachmentThumbUrl: text("attachment_thumb_url"),
-    attachmentMeta: jsonb("attachment_meta"),
+    attachmentMeta: jsonb("attachment_meta").$type<AttachmentMeta>(),
+    imageSha256: text("image_sha256"),
+    imageDhash: text("image_dhash"),
     posterHash: text("poster_hash").notNull(),
     ipHash: text("ip_hash").notNull(),
     isOp: boolean("is_op").notNull().default(false),
@@ -169,6 +195,12 @@ export const bans = pgTable(
     lookup: index("bans_lookup_idx").on(t.posterHash, t.ipHash),
   }),
 );
+
+export const verifiedTripcodes = pgTable("verified_tripcodes", {
+  tripcode: text("tripcode").primaryKey(),
+  label: text("label").notNull().default("Dev"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const reports = pgTable("reports", {
   id: uuid("id").primaryKey().defaultRandom(),

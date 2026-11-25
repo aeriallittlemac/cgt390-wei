@@ -1,0 +1,274 @@
+"use server";
+
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { boards, posts, threads, verifiedTripcodes } from "@/db/schema";
+import { parseNameField, posterIdentity } from "@/lib/board/identity";
+import { ImageError, processImage, type ProcessedImage } from "@/lib/board/images";
+import { newMediaBase, putMedia } from "@/lib/board/storage";
+import { LIMITS } from "@/lib/board/format";
+
+export type PostState = {
+  ok: boolean;
+  error?: string;
+  postNo?: number;
+  href?: string;
+  /** Changes on every submit so client effects fire even for identical results. */
+  nonce: number;
+};
+
+const isProd = process.env.NODE_ENV === "production";
+const COOLDOWN_REPLY_S = isProd ? 30 : 5;
+const COOLDOWN_THREAD_S = isProd ? 120 : 10;
+
+const fileField = z
+  .instanceof(File)
+  .optional()
+  .transform((f) => (f && f.size > 0 ? f : null));
+
+const replySchema = z.object({
+  board: z.string().min(1).max(32),
+  opNo: z.coerce.number().int().positive(),
+  name: z.string().max(LIMITS.name).default(""),
+  body: z.string().max(LIMITS.body, `Posts are limited to ${LIMITS.body} characters.`).default(""),
+  sage: z.preprocess((v) => v === "on" || v === "true", z.boolean()),
+  image: fileField,
+});
+
+const threadSchema = z.object({
+  board: z.string().min(1).max(32),
+  subject: z.string().max(LIMITS.subject, `Subjects are limited to ${LIMITS.subject} characters.`).default(""),
+  name: z.string().max(LIMITS.name).default(""),
+  tag: z.string().max(32).default(""),
+  body: z.string().max(LIMITS.body, `Posts are limited to ${LIMITS.body} characters.`).default(""),
+  image: fileField,
+});
+
+function fail(error: string): PostState {
+  return { ok: false, error, nonce: Date.now() };
+}
+
+/** FormData → plain object. Missing fields become `undefined` so zod defaults apply. */
+function fields(fd: FormData) {
+  const out: Record<string, FormDataEntryValue | undefined> = {};
+  for (const key of ["board", "opNo", "name", "body", "sage", "subject", "tag", "image"]) {
+    out[key] = fd.get(key) ?? undefined;
+  }
+  return out;
+}
+
+/** Seconds left on this poster's cooldown, or 0. */
+async function cooldownLeft(posterHash: string, seconds: number, opOnly: boolean): Promise<number> {
+  const db = await getDb();
+  const [last] = await db
+    .select({ at: posts.createdAt })
+    .from(posts)
+    .where(opOnly ? and(eq(posts.posterHash, posterHash), eq(posts.isOp, true)) : eq(posts.posterHash, posterHash))
+    .orderBy(desc(posts.createdAt))
+    .limit(1);
+  if (!last) return 0;
+  const elapsed = (Date.now() - last.at.getTime()) / 1000;
+  return Math.max(0, Math.ceil(seconds - elapsed));
+}
+
+async function storeImage(img: ProcessedImage) {
+  const base = newMediaBase();
+  const [url, thumbUrl] = await Promise.all([
+    putMedia(`${base}.${img.fullExt}`, img.full, img.meta.mime),
+    putMedia(`${base}s.webp`, img.thumb, "image/webp"),
+  ]);
+  return {
+    attachmentUrl: url,
+    attachmentThumbUrl: thumbUrl,
+    attachmentMeta: img.meta,
+    imageSha256: img.sha256,
+    imageDhash: img.dhash,
+  };
+}
+
+async function isVerified(tripcode: string | null): Promise<boolean> {
+  if (!tripcode) return false;
+  const db = await getDb();
+  const [row] = await db
+    .select({ t: verifiedTripcodes.tripcode })
+    .from(verifiedTripcodes)
+    .where(eq(verifiedTripcodes.tripcode, tripcode))
+    .limit(1);
+  return Boolean(row);
+}
+
+async function prepareImage(file: File | null) {
+  if (!file) return null;
+  try {
+    return await storeImage(await processImage(file));
+  } catch (e) {
+    if (e instanceof ImageError) throw e;
+    console.error("[board] image pipeline failed", e);
+    throw new ImageError("Couldn't process that image. Try a different file.");
+  }
+}
+
+// ------------------------------------------------------------------- reply
+
+export async function createReply(_prev: PostState, fd: FormData): Promise<PostState> {
+  const parsed = replySchema.safeParse(fields(fd));
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid post.");
+  const input = parsed.data;
+  const body = input.body.trim();
+  if (!body && !input.image) return fail("Write something or attach an image.");
+
+  const db = await getDb();
+  const board = await getBoardBySlug(input.board);
+  if (!board) return fail("That board doesn't exist.");
+
+  const [op] = await db
+    .select({ threadId: posts.threadId })
+    .from(posts)
+    .where(and(eq(posts.id, input.opNo), eq(posts.isOp, true), eq(posts.boardId, board.id)))
+    .limit(1);
+  if (!op) return fail("That thread doesn't exist.");
+
+  const id = await posterIdentity();
+  const wait = await cooldownLeft(id.posterHash, COOLDOWN_REPLY_S, false);
+  if (wait > 0) return fail(`Slow down. You can post again in ${wait}s.`);
+
+  let image;
+  try {
+    image = await prepareImage(input.image);
+  } catch (e) {
+    return fail((e as Error).message);
+  }
+
+  const { name, tripcode } = parseNameField(input.name);
+  const isDev = await isVerified(tripcode);
+
+  let postNo: number;
+  try {
+    postNo = await db.transaction(async (tx) => {
+      // Re-check open state inside the transaction and bump atomically.
+      const updated = await tx
+        .update(threads)
+        .set({
+          replyCount: sql`${threads.replyCount} + 1`,
+          imageCount: sql`${threads.imageCount} + ${image ? 1 : 0}`,
+          lastBumpedAt: input.sage
+            ? sql`${threads.lastBumpedAt}`
+            : sql`case when ${threads.replyCount} < ${board.bumpLimit} then now() else ${threads.lastBumpedAt} end`,
+        })
+        .where(and(eq(threads.id, op.threadId), eq(threads.isLocked, false), eq(threads.isArchived, false)))
+        .returning({ id: threads.id });
+      if (updated.length === 0) throw new ClosedThreadError();
+
+      const [row] = await tx
+        .insert(posts)
+        .values({
+          threadId: op.threadId,
+          boardId: board.id,
+          posterName: name,
+          tripcode,
+          isDev,
+          body,
+          posterHash: id.posterHash,
+          ipHash: id.ipHash,
+          isOp: false,
+          ...image,
+        })
+        .returning({ no: posts.id });
+      return row!.no;
+    });
+  } catch (e) {
+    if (e instanceof ClosedThreadError) return fail("This thread is closed to new replies.");
+    throw e;
+  }
+
+  revalidatePath(`/board/${board.slug}`);
+  revalidatePath(`/board/${board.slug}/thread/${input.opNo}`);
+  return { ok: true, postNo, nonce: Date.now() };
+}
+
+class ClosedThreadError extends Error {}
+
+// ------------------------------------------------------------------ thread
+
+export async function createThread(_prev: PostState, fd: FormData): Promise<PostState> {
+  const parsed = threadSchema.safeParse(fields(fd));
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid thread.");
+  const input = parsed.data;
+  const body = input.body.trim();
+  const subject = input.subject.trim();
+  if (!body && !subject && !input.image) {
+    return fail("Give your thread a subject, some text, or an image.");
+  }
+
+  const board = await getBoardBySlug(input.board);
+  if (!board) return fail("That board doesn't exist.");
+  const tag = input.tag.trim();
+  if (tag && !board.allowedTags.includes(tag)) return fail("Pick a tag from the list.");
+
+  const id = await posterIdentity();
+  const wait = await cooldownLeft(id.posterHash, COOLDOWN_THREAD_S, true);
+  if (wait > 0) return fail(`You can start another thread in ${wait}s.`);
+
+  let image;
+  try {
+    image = await prepareImage(input.image);
+  } catch (e) {
+    return fail((e as Error).message);
+  }
+
+  const { name, tripcode } = parseNameField(input.name);
+  const isDev = await isVerified(tripcode);
+  const db = await getDb();
+
+  const opNo = await db.transaction(async (tx) => {
+    const [thread] = await tx
+      .insert(threads)
+      .values({ boardId: board.id, subject, tags: tag ? [tag] : [], imageCount: image ? 1 : 0 })
+      .returning({ id: threads.id });
+
+    const [op] = await tx
+      .insert(posts)
+      .values({
+        threadId: thread!.id,
+        boardId: board.id,
+        posterName: name,
+        tripcode,
+        isDev,
+        body,
+        posterHash: id.posterHash,
+        ipHash: id.ipHash,
+        isOp: true,
+        ...image,
+      })
+      .returning({ no: posts.id });
+
+    // Thread limit: the oldest-bumped non-pinned threads past the cap fall into the archive.
+    const overflow = await tx
+      .select({ id: threads.id })
+      .from(threads)
+      .where(and(eq(threads.boardId, board.id), eq(threads.isArchived, false), eq(threads.isPinned, false)))
+      .orderBy(desc(threads.lastBumpedAt))
+      .offset(board.threadLimit);
+    if (overflow.length > 0) {
+      await tx
+        .update(threads)
+        .set({ isArchived: true, archivedAt: new Date() })
+        .where(inArray(threads.id, overflow.map((t) => t.id)));
+    }
+    return op!.no;
+  });
+
+  revalidatePath(`/board/${board.slug}`);
+  revalidatePath("/");
+  // The client navigates (instead of a server redirect) so it can record the
+  // new post number as "(You)" first.
+  return { ok: true, postNo: opNo, href: `/board/${board.slug}/thread/${opNo}`, nonce: Date.now() };
+}
+
+async function getBoardBySlug(slug: string) {
+  const db = await getDb();
+  const [board] = await db.select().from(boards).where(eq(boards.slug, slug)).limit(1);
+  return board ?? null;
+}

@@ -1,71 +1,60 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { listBoards } from "@/lib/board/queries";
+import { boardTheme } from "@/lib/board/theme";
+import { RelativeTime } from "@/components/board/RelativeTime";
 
-const sections = [
-  {
-    href: "/news",
-    title: "News",
-    blurb: "Game updates, patch notes, and dev blogs with banners and video.",
-    phase: "Phase 1",
-  },
-  {
-    href: "/board",
-    title: "Board",
-    blurb: "Anonymous message board. No account, no login, ever.",
-    phase: "Phase 3",
-  },
-  {
-    href: "/events",
-    title: "Events",
-    blurb: "Browse, register for, and manage favors the game team does for fans.",
-    phase: "Phase 2",
-  },
-];
+export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const boards = await listBoards();
 
   return (
-    <div className="space-y-10">
-      <section className="space-y-3">
-        <h1 className="text-3xl font-bold tracking-tight">I Wanna Be — Community</h1>
-        <p className="max-w-prose text-neutral-400">
-          Everything around the game in one place: news, an anonymous board, and fan events.
-        </p>
-        <p className="text-sm text-neutral-500">
-          {user ? (
-            <>
-              Signed in as {user.email} ·{" "}
-              <Link href="/logout" className="underline">Sign out</Link>
-            </>
-          ) : (
-            <>
-              Not signed in ·{" "}
-              <Link href="/login" className="underline">Sign in</Link>{" "}
-              (needed only for Events)
-            </>
-          )}
+    <div className="space-y-8">
+      <section className="space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight">Boards</h1>
+        <p className="max-w-prose text-muted">
+          Anonymous, image-first threads about I Wanna Be. No sign-up. Everything is
+          archived and searchable, so last week&rsquo;s answer is still here next week.
         </p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        {sections.map((s) => (
-          <Link
-            key={s.href}
-            href={s.href}
-            className="rounded-lg border border-neutral-800 p-5 transition-colors hover:border-neutral-600"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{s.title}</h2>
-              <span className="text-xs text-neutral-600">{s.phase}</span>
-            </div>
-            <p className="mt-2 text-sm text-neutral-400">{s.blurb}</p>
-          </Link>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {boards.map((b) => (
+          <li key={b.slug} {...boardTheme(b.theme)}>
+            <Link
+              href={`/board/${b.slug}`}
+              className="group block h-full rounded-xl border border-line bg-surface p-5 transition-colors hover:border-accent"
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-lg font-semibold">{b.name}</h2>
+                <span className="font-mono text-sm text-accent">/{b.slug}/</span>
+              </div>
+              <p className="mt-2 text-sm text-muted">{b.description}</p>
+              <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
+                <Stat label="threads" value={b.threadCount} />
+                <Stat label="posts" value={b.postCount} />
+                <Stat label="today" value={b.postsToday} />
+              </dl>
+              <p className="mt-3 text-xs text-faint">
+                {b.lastBump ? (
+                  <>Last bump <RelativeTime iso={new Date(b.lastBump).toISOString()} /></>
+                ) : (
+                  "No threads yet"
+                )}
+              </p>
+            </Link>
+          </li>
         ))}
-      </section>
+      </ul>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-md bg-surface-2 px-2 py-1.5">
+      <dt className="text-faint">{label}</dt>
+      <dd className="font-mono text-sm text-text">{value}</dd>
     </div>
   );
 }

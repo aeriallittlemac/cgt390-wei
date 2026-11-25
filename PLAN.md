@@ -1,219 +1,254 @@
-# I Wanna Be — Community Platform: Build Plan
+# I Wanna Be Board — Build Plan
 
-A community + events platform for the video game **I Wanna Be**, built with Next.js
-(App Router) and deployed on Vercel with Supabase as the backend.
+A modernized, anonymous, 4chan-style imageboard for the **I Wanna Be** indie game community.
+Next.js (App Router) on Vercel, Postgres (Supabase in production, PGlite locally).
 
----
-
-## 1. Product Scope
-
-Three sections, one site:
-
-| # | Section | What it does | Auth |
-|---|---------|--------------|------|
-| 1 | **News** | "News article"-style game updates: image banners, videos, dynamic presentation blocks | None at runtime — articles are MDX files in the repo; publishing = a Git push |
-| 2 | **Board** | Anonymous 4chan-style message board: boards → threads → posts, no login ever | Fully anonymous |
-| 3 | **Events** | Browse / register / save / manage "favors" the game team offers fans | Browsing is public; register / save / manage **require login** |
+The source of truth for *why* is the course proposal. This file is the *how* and the *when*.
 
 ---
 
-## 2. Tech Stack (locked)
+## 1. Thesis
+
+Indie communities on Discord get real-time energy but no memory: nothing from last week is
+findable or linkable. Old forums have memory but no energy. This board aims at the gap:
+
+> **persistent, linkable, visually-driven, anonymous-friendly discussion**
+
+Two bets carry the prototype:
+
+1. **The structure bet (IA):** boards → bump-ordered catalog → threads with `>>quote` reply
+   chains, plus an archive you can search, closes the "Discord forgets" gap.
+2. **The feel bet (motion + art):** enough animation and art polish that it reads as a 2026
+   app, not a 2008 imageboard. This is the differentiator, so it gets disproportionate polish
+   on the two core views instead of breadth.
+
+---
+
+## 2. Scope
+
+### In scope for v1 (the prototype)
+- Three topic boards: `/lore/` Lore Discussion, `/fanart/` Fanart, `/speedrun/` Speedrunning
+  (migration `0003`), each with its own tags and accent palette.
+- Catalog view + thread view.
+- Posting: new thread + reply, text + one optional image, optional `name#secret` tripcode.
+- Inline quoting (`>>postId`), hover previews, backlinks, an inline reply box anchored to the
+  post being quoted.
+- Bump order, bump limit, thread limit → archive.
+- Archive + search across archived threads (text, tag, image hash).
+- Basic report button.
+- Animation/art pass on catalog + thread views; dark/light theme; per-board palette.
+
+### Out of scope for v1
+- **Accounts/auth** beyond optional tripcodes. Dev verification uses a server-side list of
+  verified tripcodes, not logins.
+- **Moderation tooling** beyond report flags + manual DB access. No ban UI, mod queue UI, or
+  wordfilter yet.
+- Heavy anti-abuse (Upstash, Turnstile). v1 uses a simple per-poster cooldown in Postgres.
+- Multi-board navigation polish, mobile-specific layouts, websockets (polling is fine).
+- **News and Events sections** from the earlier three-section plan are parked (§9). Their
+  scaffold files stay in the repo but are not linked from the nav and get no work in v1.
+
+---
+
+## 3. Tech Stack
 
 | Concern | Choice |
 |---------|--------|
-| Framework | Next.js 15, App Router, React Server Components, TypeScript |
-| Hosting | Vercel, auto-deploy from the `main` branch of the course GitHub repo |
-| Database | Supabase Postgres |
-| DB access | `@supabase/supabase-js` for RLS-scoped queries; Drizzle ORM for schema + typed server queries |
-| File storage | Supabase Storage (`news-media`, `board-attachments` buckets) |
-| Auth | Supabase Auth (email magic-link; GitHub optional). One system serves both fans and admins, split by a `role` column |
-| News content | In-repo MDX files under `content/news/`, rendered with custom React presentation components |
-| Rate limiting | Upstash Redis via the Vercel Marketplace (free tier); fallback = a Postgres `rate_limit` table |
-| CAPTCHA | Cloudflare Turnstile (free, privacy-friendly) — board posting + any future public forms |
-| Image processing | `sharp` (re-encode, strip EXIF, thumbnails) in a Route Handler |
-| Analytics | Plausible or Umami (no cookie banner) |
+| Framework | Next.js 15, App Router, React 19, TypeScript, Tailwind v4 |
+| Hosting | Vercel, auto-deploy from `main` |
+| Database | Postgres. **Production:** Supabase via `DATABASE_URL`. **Local:** PGlite (Postgres compiled to WASM, stored in `.data/pglite`), used automatically when `DATABASE_URL` is unset |
+| DB access | Drizzle ORM (`src/db/schema.ts`) + raw SQL for full-text search |
+| Writes | Server Actions (`src/app/board/actions.ts`), validated with zod |
+| Image storage | Supabase Storage bucket `board-attachments` when `SUPABASE_SERVICE_ROLE_KEY` is set; otherwise `.data/uploads`, served by `/media/[file]` |
+| Image processing | `sharp`: re-encode (strips EXIF/GPS), 250px thumbnail, sha256 + 64-bit dHash |
+| Motion (M4) | `motion` (Framer Motion) for layout/shared-element transitions + staggered reveals; CSS for micro-interactions; all gated on `prefers-reduced-motion` |
+| Realtime | Thread view polls (`router.refresh()`) every 15 s |
 
 ### Environment variables
 
-| Var | Where | Purpose |
-|-----|-------|---------|
-| `NEXT_PUBLIC_SUPABASE_URL` | client + server | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | client + server | RLS-scoped anon key |
-| `SUPABASE_SERVICE_ROLE_KEY` | server only | Moderation / admin writes that bypass RLS |
-| `DATABASE_URL` | build/dev only | Drizzle migrations |
-| `POSTER_HASH_SALT` | server only | HMAC salt for poster/IP hashing on the board |
-| `TURNSTILE_SECRET_KEY` / `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | server / client | CAPTCHA |
-
-The Vercel + Supabase integration injects the first three into every deployment automatically.
-
----
-
-## 3. Deployment Sequence (course baseline)
-
-1. **Push to GitHub** — commit the working tree to `main` of the course repo (`aeriallittlemac/cgt390-wei`); confirm the commit is visible on GitHub.
-2. **Import into Vercel** — vercel.com → sign in with GitHub → Add New → Project → import the repo → keep the detected Next.js settings → Deploy.
-3. **Connect Supabase** — in the Vercel project, add Supabase via the Vercel Marketplace (or connect the course Supabase project). Confirm `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` show up under the deployment's Environment Variables.
-4. **Apply the schema** — run `supabase/migrations/0001_init.sql` against the Supabase project (SQL Editor or `supabase db push`).
-5. **Redeploy** so the running app picks up the env vars.
+| Var | Required? | Purpose |
+|-----|-----------|---------|
+| `DATABASE_URL` | prod | Supabase Postgres (pooled, `prepare: false`). Unset → local PGlite |
+| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | prod | Upload to Supabase Storage. Unset → local disk |
+| `POSTER_HASH_SALT` | prod | HMAC salt for `poster_hash` / `ip_hash` (dev falls back to a fixed string) |
+| `TRIPCODE_SALT` | prod | HMAC salt for tripcodes. **Changing it changes everyone's tripcode** |
 
 ---
 
 ## 4. Data Model
 
-Canonical DDL lives in `supabase/migrations/0001_init.sql`. `src/db/schema.ts` mirrors it
-for typed queries. Summary:
+Canonical DDL: `supabase/migrations/0001_init.sql` + `0002_board_v1.sql` +
+`0003_boards_lore_fanart_speedrun.sql` (board seed).
+Locally, `src/db/local/0001_board_base.sql` (the board subset of 0001, minus Supabase-only
+auth/RLS/storage) + `0002` + `0003` are applied to PGlite when the server starts.
 
-### Auth / profiles
-- **profiles** — `id` (= `auth.users.id`), `display_name`, `contact_type` (`email`|`discord`), `contact_value`, `role` (`user`|`admin`), `created_at`. Row auto-created by a trigger on signup.
+### boards
+`id`, `slug`, `name`, `description`, `sort_order`, `bump_limit` (300), `thread_limit` (150),
+**`allowed_tags text[]`**, **`theme jsonb`** (`accent`, `accentAlt`, plus `accentLight` /
+`accentAltLight` for the light theme, and `motif` for the M4 art pass).
 
-### Events
-- **events** — `id`, `slug`, `title`, `description`, `category` (favor type), `capacity`, `slots_remaining`, `opens_at`, `closes_at`, `happens_at`, `status` (`open`|`full`|`closed`|`completed`), `created_by`.
-- **registrations** — `id`, `event_id`, `user_id`, `note`, `contact_type`/`contact_value` (per-registration override; defaults from profile), `status` (`pending`|`confirmed`|`waitlist`|`cancelled`). Unique on `(event_id, user_id)`.
-- **saved_events** — `(user_id, event_id)` composite PK, `created_at`.
+### threads
+`id`, `board_id`, `subject`, **`tags text[]`**, `created_at`, `last_bumped_at`, `reply_count`,
+**`image_count`**, `is_pinned`, `is_locked`, `is_archived`, **`archived_at`**,
+**`search tsvector`** (generated from `subject`, GIN-indexed).
 
-### Board (anonymous)
-- **boards** — `id`, `slug`, `name`, `description`, `sort_order`, `bump_limit`, `thread_limit`.
-- **threads** — `id`, `board_id`, `subject`, `created_at`, `last_bumped_at`, `reply_count`, `is_pinned`, `is_locked`, `is_archived`.
-- **posts** — `id` (bigint identity), `thread_id`, `board_id`, `poster_name`, `tripcode`, `body`, `attachment_url`, `attachment_thumb_url`, `attachment_meta`, `poster_hash`, `ip_hash`, `is_op`, `deleted_at`, `report_count`.
-- **bans** — `id`, `poster_hash`, `ip_hash`, `reason`, `expires_at`, `created_by`.
-- **reports** — `id`, `post_id`, `reason`, `reporter_hash`, `resolved_at`.
+### posts
+`id` (bigint identity, the public post number), `thread_id`, `board_id`, `poster_name`,
+`tripcode`, **`is_dev`**, `body`, `attachment_url`, `attachment_thumb_url`,
+`attachment_meta` (`{name, mime, size, width, height}`), **`image_sha256`**, **`image_dhash`**,
+`poster_hash`, `ip_hash`, `is_op`, `deleted_at`, `report_count`, `created_at`,
+**`search tsvector`** (generated from `body`, GIN-indexed).
 
-`poster_hash` = `HMAC(POSTER_HASH_SALT, client_ip + day)` — lets moderators track and ban a
-poster for a day without storing raw IPs long-term.
+### verified_tripcodes
+`tripcode` (PK, e.g. `!Ab3dEf9kLq`), `label` (e.g. "Lead dev"). A post whose computed
+tripcode appears here gets `is_dev = true` and a verified badge. Seeded by hand in SQL.
 
-### Row Level Security
-- **profiles**: user reads/updates own row; `is_admin()` reads/writes all.
-- **events**: anyone reads; only admins write.
-- **registrations / saved_events**: user CRUDs rows where `user_id = auth.uid()`; admins full access.
-- **boards / threads**: public read. **posts**: public read where `deleted_at is null`. **reports**: public insert.
-- All board writes and every moderation action go through server code using the **service-role key**, which bypasses RLS. No anon insert policy is defined on `posts` on purpose — the posting Route Handler enforces bans, rate limits, and CAPTCHA first.
+### reports / bans
+Unchanged from 0001. Reports get UI in M3; bans stay DB-only in v1.
 
----
+**Why these columns now:** the proposal requires archive + search "from day one".
+`archived_at`, the `search` vectors, the image hashes, and `tags` are what M3 queries.
+Adding them before any data exists avoids a painful backfill later.
 
-## 5. Section One — News
-
-- **Content**: `content/news/<slug>.mdx`, frontmatter (`title`, `excerpt`, `date`, `tags`, `heroImage`, `videoUrl`, `status`).
-- **Rendering**: `@next/mdx` or `next-mdx-remote`, with a `components/mdx/` set: `<Banner>`, `<VideoEmbed>`, `<Gallery>`, `<BeforeAfterSlider>`, `<Changelog>`, `<StatCounter>`, `<Spoiler>`, `<Callout>`.
-- **Media**: images in `public/news/` for small assets; large banners/video in the `news-media` Supabase bucket, served via `next/image` with blur placeholders. Video lazy-loads with a poster frame.
-- **Routes**: `/news` (feed, paginated, tag filter), `/news/[slug]` (article). ISR via `revalidate`.
-- **Extras**: RSS feed at `/news/rss.xml`, per-article Open Graph images (`opengraph-image.tsx`), sitemap entries, a featured article surfaced on the landing page.
-
----
-
-## 6. Section Two — Anonymous Message Board
-
-### Mechanics
-- `/board` — list of boards. `/board/[slug]` — thread catalog (grid of OP + thumbnail).
-  `/board/[slug]/thread/[id]` — OP + replies.
-- No login. Optional `name`; optional **tripcode** (`name#secret` → `name!hash`).
-- A post = text + **one optional image** (images only — no video). Greentext, `>>12345`
-  post links with hover previews.
-- **Bump limit** per board (default 300 replies — thread stops rising). **Thread limit** per
-  board — oldest non-pinned thread is archived when a new thread pushes over the cap.
-- Auto-archive threads after N days; archived threads are read-only.
-
-### Anti-abuse (built in Phase 3, not deferred)
-- Per-IP **rate limiting** (Upstash): e.g. 1 post / 30s, 1 new thread / 5 min, burst cap.
-- **Cloudflare Turnstile** on new threads and a poster's first post.
-- **Image pipeline**: MIME + size validation → `sharp` re-encode (strips EXIF/GPS) →
-  thumbnail → upload processed files only to `board-attachments`. Dimension caps.
-- **Wordfilter / regex blocklist**, link throttling, duplicate-post detection, honeypot
-  fields + submit-timing checks.
-- **Ban system** by `poster_hash` and/or `ip_hash` with expiry + reason; banned users see a ban page.
-- **Report** button → moderation queue.
-- Legal pages: DMCA, abuse contact, content policy; a documented log-retention + hard-delete policy.
-- Real-world launch note: a public anonymous image board legally needs CSAM scanning
-  (PhotoDNA / Cloudflare CSAM Scanning) before accepting uploads from strangers. For the
-  course prototype, CAPTCHA + a manual moderation queue is the baseline.
-
-### Moderation UI (`/admin/board`)
-Report queue, recent-posts stream, one-click delete / ban / lock / pin, poster-hash history,
-mass-delete by poster or IP.
-
-### Realtime
-Start with client polling every 5–10 s on the thread view. Upgrade to SSE later only if needed.
+### Identity
+- `poster_hash = HMAC(POSTER_HASH_SALT, ip + UTC day)`: stable for one day, used for the
+  posting cooldown and (later) bans. Raw IPs are never stored.
+- Tripcode: `name#secret` → `name !` + first 10 chars of base64url `HMAC(TRIPCODE_SALT, secret)`.
 
 ---
 
-## 7. Section Three — Events / Favors
+## 5. Information Architecture
 
-"Events" = things the dev team offers fans (playtest feedback call, name in credits,
-custom level review stream, art commission raffle, …).
+| Route | View |
+|-------|------|
+| `/` | Board list (activity: thread count, post count, last bump) |
+| `/board/[slug]` | Catalog grid: thumb, subject, OP excerpt, R/I counts, tag, last bump. New-thread form |
+| `/board/[slug]/thread/[no]` | Thread view, addressed by the **OP's post number** (short, linkable URLs) |
+| `/p/[no]` | Permalink for any post → redirects to `thread/[op]#p[no]` |
+| `/board/[slug]/archive` | Archive list + search (M3) |
+| `/search` | Cross-board search (M3) |
+| `/media/[file]` | Local-dev attachment serving |
 
-### Flows
-- **Browse** (`/events`) — public. Filter by category, status, date. Card grid.
-- **Detail** (`/events/[slug]`) — public. Description, capacity, slots remaining, open/close
-  window, scheduled date. "Register" / "Save" buttons redirect to `/login?next=…` when logged out.
-- **Register** — logged-in form with a `note` field; contact defaults from the profile
-  (email or Discord tag), overridable per event. Atomic `slots_remaining` decrement in a
-  transaction; auto-**waitlist** when full.
-- **Save** — one row in `saved_events`. Cross-device automatically (tied to the account).
-- **Manage** (`/events/mine`) — the user's registrations + saved events: edit note, cancel
-  (frees a slot, promotes the next waitlisted person), see waitlist position.
-- **Admin** (`/admin/events`) — CRUD events, confirm/reject registrations, CSV export,
-  message registrants (mailto / Discord webhook).
+### Post-body grammar
+- `>>123` → quote link (same thread: anchor + hover preview; elsewhere: `/p/123`).
+- A line starting with `>` (not `>>`) → greentext.
+- Everything else is plain text. Rendered as React nodes, never `dangerouslySetInnerHTML`.
 
-### Capacity & lifecycle
-- Registration = a DB transaction: conditional `UPDATE events SET slots_remaining =
-  slots_remaining - 1 WHERE id = $1 AND slots_remaining > 0` then insert the registration;
-  if no row updated → insert as `waitlist`.
-- Cron (Vercel Cron): open events at `opens_at`, close at `closes_at`, mark `completed`
-  after `happens_at`, send reminder emails to confirmed registrants whose `contact_type = 'email'`.
+### Reply flow
+Clicking a post's number opens the reply box **inline, directly under that post**,
+pre-filled with `>>no`. Clicking more numbers appends quotes. The box at the bottom of the
+thread is the default when nothing is quoted. After posting, the page refreshes, scrolls to
+the new post, and highlights it.
 
 ---
 
-## 8. Cross-Cutting
+## 6. Milestones
 
-- **Admin gate**: `src/middleware.ts` refreshes the Supabase session and redirects
-  unauthenticated `/admin/*` requests to `/login`; each admin page re-checks `role = 'admin'`.
-- **Shared anti-spam**: Turnstile + Upstash rate-limit middleware, reused by board posting
-  and any future public form.
-- **Legal / info pages**: Terms, DMCA, content policy, contact.
-- **SEO**: metadata API, sitemap, RSS, OG images (news + events).
-- **Accessibility**: keyboard nav, alt text on banners, `prefers-reduced-motion` for the
-  dynamic news blocks.
-- **Backups**: Supabase automated Postgres backups; Storage versioning.
+Status key: ✅ done · 🔨 in progress · ⬜ not started
+
+### M1 — Static views with real layout (no animation) ✅
+Validates the IA and data model.
+- Data layer: Drizzle schema, migration `0002`, local PGlite bootstrap + seed board.
+- `/` board list, `/board/[slug]` catalog, `/board/[slug]/thread/[no]` thread view.
+- Body parser: greentext, quote links, backlinks, hover previews.
+- Theme tokens (CSS variables) for dark + light and a per-board accent, so M4 builds on them.
+
+**Done when:** seeded data renders in all three views; catalog order follows bump order
+(pinned first); backlinks show under quoted posts.
+
+### M2 — Posting + reply/quote end-to-end ✅
+- Server Actions: create thread (subject, name#trip, tag, body, optional image; needs at
+  least one of subject/body/image),
+  reply (name#trip, body, optional image, sage).
+- Image pipeline (`sharp`): type/size/dimension checks, re-encode, thumbnail, hashes.
+- Tripcodes, verified-dev badge, bump + bump-limit + sage, thread-limit → archive,
+  locked/archived threads reject replies.
+- Per-poster cooldown (30 s replies, 120 s threads; 5 s / 10 s in dev) using `poster_hash`.
+- Inline anchored reply box; scroll + highlight on success; 15 s polling.
+
+**Done when:** a fresh browser can start a thread (with or without an image), reply with a quote, see the
+backlink appear, and the thread bumps to the top of the catalog.
+
+### M3 — Archive + search ⬜
+- Auto-archive: threads with no bump in N days (default 14). Run lazily on catalog load (no cron).
+- Thread limit already archives on overflow (M2).
+- `/board/[slug]/archive` + `/search`: Postgres full-text (`websearch_to_tsquery`) over
+  `posts.search` + `threads.search`, tag filter, and image search (upload an image → exact
+  sha256 match, then nearest dHash by Hamming distance).
+- Report button → `reports` row + `report_count++`.
+- Cut anything not load-bearing for the demo.
+
+**Done when:** a thread that was archived can be found by a phrase from a reply, by its tag,
+and by re-uploading its OP image.
+
+### M4 — Animation + art pass (catalog + thread only) ⬜
+- Catalog → thread: the card expands into the thread header (shared-element transition).
+- Staggered post reveal on thread open; "just posted" entrance for your own post.
+- New-reply indicator: soft glow/pulse on posts that arrived since your last poll, not a badge.
+- Hover-preview loops in the catalog: animated GIF/WebP thumbs; **WebM support** (client-side
+  poster frame capture for the thumbnail) lands here.
+- Image-load: blur-up from thumb → full; click-to-expand inline.
+- Per-board identity from `boards.theme` (palette, motif art from the game's sprites/tilesets),
+  dark/light toggle with custom art assets.
+- Subtle sound on post (opt-in, off by default).
+- Every effect respects `prefers-reduced-motion`. Motion budget: ≤ 250 ms for
+  micro-interactions, ≤ 450 ms for view transitions, ease-out for entrances.
+
+**Done when:** every motion explains a state change (opening, arriving, posting, loading).
+None is purely decorative.
+
+### M5 — Usability pass ⬜
+- 3–5 real community members post real content for a week.
+- Script: (a) post + reply + quote, (b) find a specific old post on their Discord vs. in the
+  archive (timed), (c) describe the feel in their own words.
+
+### Stretch (only if M1–M4 are done)
+Dev Corner board with auto-pinned devlogs and cross-post summary cards · itch.io/Steam/YouTube
+embeds · catalog tag filter chips · moderation queue UI.
 
 ---
 
-## 9. Build Phases
+## 7. Success Criteria (from the proposal)
 
-### Phase 0 — Foundation  ← current
-Next.js + TS + Tailwind scaffold · Supabase clients (browser / server / middleware) ·
-`middleware.ts` session refresh + `/admin` guard · Drizzle config + schema · SQL migration
-with all tables, RLS, storage buckets, and the signup trigger · magic-link login +
-`/auth/callback` + logout · placeholder pages for all three sections · `.env.example` · README
-with the deploy sequence.
-
-### Phase 1 — News
-MDX pipeline · `components/mdx/` presentation blocks · `/news` feed + `/news/[slug]` · ISR ·
-RSS · OG images · featured article on the landing page.
-
-### Phase 2 — Events
-`events` / `registrations` / `saved_events` · browse / detail / register / save / manage ·
-capacity transactions + waitlist · profile contact settings · `/admin/events` CRUD ·
-Vercel Cron for open/close + email reminders.
-
-### Phase 3 — Board
-boards / threads / posts · posting Route Handlers · tripcodes · bump + thread limits ·
-image pipeline (`sharp`) · Upstash rate limiting · Turnstile · wordfilter · ban system ·
-report queue · `/admin/board` moderation UI · thread-view polling.
-
-### Phase 4 — Polish
-Landing page aggregating all three sections · cross-linking · analytics · a11y pass ·
-board load testing · Terms / DMCA / contact pages.
+| Kind | Criterion | Evidence |
+|------|-----------|----------|
+| Functional | Post → reply → thread archives → found by search | M3 "done when" demo |
+| Experiential | Testers call the motion "alive"/"satisfying", not "gimmicky" | M5 interview notes |
+| Comparative | Testers find an old post faster here than on Discord | M5 timed task |
 
 ---
 
-## 10. Local Development
+## 8. Local Development
 
 ```bash
-# Requires Node 20+ LTS
+# Node 20+
 npm install
-cp .env.example .env.local   # fill from Supabase project settings
-npm run db:push              # apply Drizzle schema (or run the SQL migration in Supabase)
-npm run dev                  # http://localhost:3000
+npm run dev          # http://localhost:3000. No env needed: PGlite + local uploads
 ```
 
-To make yourself an admin: sign in once, then in the Supabase SQL Editor run
-`update profiles set role = 'admin' where id = '<your-auth-uid>';`
+Reset local data: stop the dev server and delete `.data/`.
+
+To verify a dev tripcode locally, post once with `Name#yoursecret`, copy the `!xxxx` it shows,
+then run `npm run trip:verify -- '!xxxx' 'Lead dev'`.
+
+### Deploying (Vercel + Supabase)
+1. Push `main`; import into Vercel.
+2. Connect Supabase. Set `DATABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`,
+   `SUPABASE_SERVICE_ROLE_KEY`, `POSTER_HASH_SALT`, `TRIPCODE_SALT`.
+3. Run `0001_init.sql`, `0002_board_v1.sql`, `0002_board_v1.rls.sql`, then
+   `0003_boards_lore_fanart_speedrun.sql`, `0004_fanart_description.sql` in the Supabase SQL editor.
+4. Redeploy.
+
+---
+
+## 9. Parked (post-v1)
+
+Kept here so the earlier design isn't lost. None of this is built in v1.
+
+- **News:** MDX articles in `content/news/`, presentation components (Banner, VideoEmbed,
+  Gallery, BeforeAfterSlider, Changelog), RSS, OG images.
+- **Events/favors:** browse/register/save/manage with Supabase Auth, atomic slot decrement +
+  waitlist, admin CRUD, Vercel Cron reminders. Tables already exist in `0001_init.sql`.
+- **Full anti-abuse:** Upstash rate limiting, Cloudflare Turnstile, wordfilter, duplicate-post
+  detection, honeypots, ban UI, `/admin/board` moderation queue, CSAM scanning before any
+  public launch, DMCA/content-policy pages.
