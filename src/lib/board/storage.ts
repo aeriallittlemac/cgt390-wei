@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/service";
+import { ImageError } from "./images";
 
 /**
  * Attachment storage.
@@ -34,6 +35,10 @@ export async function putMedia(
       .upload(filename, data, { contentType, upsert: false, cacheControl: "31536000" });
     if (error) throw new Error(`Upload failed: ${error.message}`);
     return supabase.storage.from(BUCKET).getPublicUrl(filename).data.publicUrl;
+  }
+  if (process.env.VERCEL) {
+    // Read-only filesystem: fail with a message the poster can act on.
+    throw new ImageError("Image uploads aren't set up on this site yet. Post without an image.");
   }
   await fs.mkdir(LOCAL_UPLOAD_DIR, { recursive: true });
   await fs.writeFile(path.join(LOCAL_UPLOAD_DIR, filename), data);

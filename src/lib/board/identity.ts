@@ -8,6 +8,11 @@ const DEV_TRIP_SALT = "dev-only-tripcode-salt";
 function salt(name: "POSTER_HASH_SALT" | "TRIPCODE_SALT", fallback: string): string {
   const v = process.env[name];
   if (v) return v;
+  // Deployed without explicit salts: derive one from the database URL, which is
+  // already a server-only secret. (Rotating the DB password changes tripcodes;
+  // set the env vars to avoid that.)
+  const dbUrl = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (dbUrl) return hmac(dbUrl, `salt|${name}`);
   if (process.env.NODE_ENV === "production") {
     throw new Error(`${name} must be set in production`);
   }
