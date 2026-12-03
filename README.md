@@ -11,6 +11,10 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
   hover previews, backlinks)
 - ✅ **M2:** posting threads/replies with images, tripcodes, verified-dev badge, bump/sage,
   bump + thread limits → archive, cooldowns, inline anchored reply box, polling
+- ✅ **Accounts (optional):** sign up / sign in with username + password, "My posts"
+  (`/me`), "(You)" across devices. Posts stay anonymous: usernames are never shown.
+- ✅ **Human moderation:** admins (usernames in `ADMIN_USERNAMES`) get Delete buttons on
+  posts and an `/admin` page with recent posts and undo for deletions.
 - ⬜ M3 archive search · ⬜ M4 animation/art pass · ⬜ M5 usability test
 
 ## Local development
@@ -28,22 +32,28 @@ npm run dev              # http://localhost:3000
   post once as `Name#secret`, copy the `!xxxxxxxxxx` shown, then
   `npm run trip:verify -- '!xxxxxxxxxx' 'Lead dev'` (`--list`, `--remove` also work).
 - `npm run typecheck` runs TypeScript checks.
+- Become an admin locally: sign up at `/signup`, then add
+  `ADMIN_USERNAMES=yourname` to `.env.local` and restart.
 
-## Deployment (Vercel + Supabase)
+## Deployment (Vercel)
 
-1. Push `main`; import the repo into Vercel.
-2. Set env vars: `DATABASE_URL` (Supabase pooled connection string),
-   `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (uploads to the
-   `board-attachments` bucket), `POSTER_HASH_SALT`, `TRIPCODE_SALT`.
-3. In the Supabase SQL editor run, in order: `supabase/migrations/0001_init.sql`,
-   `0002_board_v1.sql`, `0002_board_v1.rls.sql`, `0003_boards_lore_fanart_speedrun.sql`, `0004_fanart_description.sql`.
-4. Redeploy.
+1. Import the repo into Vercel.
+2. Storage tab → Create Database → Neon, connected to the project. This sets
+   `DATABASE_URL`; the app creates its tables on first request (no manual SQL).
+3. Optional env vars: `ADMIN_USERNAMES` (comma-separated admin usernames),
+   `POSTER_HASH_SALT` / `TRIPCODE_SALT` (otherwise derived from the DB URL),
+   `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` to enable image uploads
+   (Supabase `board-attachments` bucket; without them, text-only posting).
+4. Redeploy after changing env vars.
 
 ## Project layout
 
 ```
 src/app/                    / (boards), /board/[slug] (catalog), /board/[slug]/thread/[no]
 src/app/board/actions.ts    createThread / createReply server actions
+src/app/board/mod-actions.ts  admin deletePost / restorePost
+src/app/account/actions.ts  signUp / signIn / signOut; pages /login /signup /me /admin
+src/lib/auth/               password hashing (scrypt), database sessions, admin check
 src/app/p/[no]              permalink → thread#post
 src/app/api/post/[no]       JSON for cross-thread hover previews
 src/app/media/[file]        local-dev attachment serving
@@ -54,4 +64,4 @@ supabase/migrations/        canonical SQL
 scripts/verify-trip.mjs     mark a tripcode as a verified dev
 ```
 
-News/Events/auth scaffolding (`/news`, `/events`, `/login`, `/admin`) is parked for post-v1.
+News/Events placeholders (`/news`, `/events`) are parked for post-v1.

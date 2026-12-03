@@ -65,6 +65,17 @@ export function PostCard({
             </button>
           </span>
         )}
+        {!preview && ctx?.moderate && (
+          <button
+            type="button"
+            onClick={() => ctx.moderate!.remove(post.no)}
+            disabled={ctx.moderate.busy !== null}
+            title={post.isOp ? "Delete this thread (admins only)" : "Delete this post (admins only)"}
+            className="ml-auto rounded border border-danger/40 px-1.5 py-0.5 text-[10px] font-semibold text-danger hover:bg-danger/10 disabled:opacity-40"
+          >
+            {ctx.moderate.busy === post.no ? "Deleting…" : post.isOp ? "Delete thread" : "Delete"}
+          </button>
+        )}
       </header>
 
       {post.image && (

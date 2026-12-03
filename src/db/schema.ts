@@ -94,6 +94,30 @@ export const savedEvents = pgTable(
   }),
 );
 
+/* ------------------------------------------------------------------ accounts */
+// Optional board accounts (supabase/migrations/0005_accounts.sql). Separate
+// from the parked Supabase `profiles` above.
+export const accounts = pgTable("accounts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  username: text("username").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessions = pgTable("sessions", {
+  id: text("id").primaryKey(),
+  accountId: uuid("account_id")
+    .notNull()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const loginFailures = pgTable("login_failures", {
+  key: text("key").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /* --------------------------------------------------------------------- board */
 export const boards = pgTable("boards", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -171,7 +195,10 @@ export const posts = pgTable(
     posterHash: text("poster_hash").notNull(),
     ipHash: text("ip_hash").notNull(),
     isOp: boolean("is_op").notNull().default(false),
+    /** Private link to the signed-in author. Never exposed publicly. */
+    accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletedBy: uuid("deleted_by").references(() => accounts.id, { onDelete: "set null" }),
     reportCount: integer("report_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

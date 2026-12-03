@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getBoard, getPostLocation, getThreadByOpNo } from "@/lib/board/queries";
+import { getBoard, getOwnPostNos, getPostLocation, getThreadByOpNo } from "@/lib/board/queries";
+import { getViewer } from "@/lib/auth/session";
 import { boardTheme } from "@/lib/board/theme";
 import { ThreadView } from "@/components/board/ThreadView";
 
@@ -35,7 +36,7 @@ export default async function ThreadPage({ params }: Props) {
   const board = await getBoard(slug);
   if (!board || !opNo) notFound();
 
-  const thread = await getThreadByOpNo(board.id, opNo);
+  const [thread, viewer] = await Promise.all([getThreadByOpNo(board.id, opNo), getViewer()]);
   if (!thread) {
     // A reply number (or a post on another board) → send to its real thread.
     const loc = await getPostLocation(opNo);
@@ -81,6 +82,8 @@ export default async function ThreadPage({ params }: Props) {
         closed={thread.isLocked || thread.isArchived}
         closedReason={thread.isArchived ? "archived" : thread.isLocked ? "locked" : null}
         bumpLimitReached={thread.replyCount >= board.bumpLimit}
+        ownNos={viewer ? await getOwnPostNos(thread.id, viewer.id) : []}
+        isAdmin={viewer?.isAdmin ?? false}
       />
     </div>
   );

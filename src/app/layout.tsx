@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getViewer } from "@/lib/auth/session";
+import { signOut } from "@/app/account/actions";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,31 +12,49 @@ export const metadata: Metadata = {
   description: "Anonymous imageboard for the I Wanna Be community. No account needed.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const viewer = await getViewer();
+
   return (
     <html lang="en">
       <body>
         <div className="flex min-h-screen flex-col">
           <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
-            <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
               <Link href="/" className="font-bold tracking-tight">
                 I Wanna Be <span className="text-accent">Board</span>
               </Link>
-              <nav className="flex gap-4 text-sm text-muted">
+              <nav className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm text-muted">
                 <Link href="/" className="hover:text-text">Boards</Link>
                 <span className="cursor-not-allowed text-faint" title="Milestone 3">
                   Archive
                 </span>
+                {viewer ? (
+                  <>
+                    <Link href="/me" className="hover:text-text">My posts</Link>
+                    {viewer.isAdmin && (
+                      <Link href="/admin" className="font-medium text-danger hover:brightness-125">
+                        Admin
+                      </Link>
+                    )}
+                    <form action={signOut} className="flex items-center gap-2">
+                      <span className="text-faint">{viewer.username}</span>
+                      <button type="submit" className="hover:text-text">Sign out</button>
+                    </form>
+                  </>
+                ) : (
+                  <Link href="/login" className="hover:text-text">Sign in</Link>
+                )}
               </nav>
             </div>
           </header>
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
           <footer className="border-t border-line py-5 text-center text-xs text-faint">
-            No account needed. Posts are public and archived.
+            No account needed. Posts are public and archived; signing in only lets you find your own.
           </footer>
         </div>
       </body>

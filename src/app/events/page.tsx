@@ -1,25 +1,22 @@
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/server";
+import { getViewer } from "@/lib/auth/session";
 
 export const metadata = { title: "Events" };
 
 export default async function EventsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const viewer = await getViewer();
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Events</h1>
-      <p className="max-w-prose text-neutral-400">
-        Placeholder. Phase 2 builds browse / detail / register / save / manage for the
-        favors the game team offers fans, with capacity + waitlist handling and an admin
-        CRUD panel. Browsing stays public; registering and saving require an account.
+      <p className="max-w-prose text-muted">
+        Placeholder (parked for post-v1). Browse / detail / register / save for the favors
+        the game team offers fans. Browsing stays public; registering and saving require an
+        account.
       </p>
-      <p className="text-sm text-neutral-500">
-        {user ? (
-          <>You are signed in as {user.email}.</>
+      <p className="text-sm text-faint">
+        {viewer ? (
+          <>You are signed in as {viewer.username}.</>
         ) : (
           <>
             <Link href="/login?next=/events" className="underline">Sign in</Link> to

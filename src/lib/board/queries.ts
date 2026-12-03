@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { boards, posts, threads, verifiedTripcodes, type AttachmentMeta } from "@/db/schema";
 import type { PublicPost } from "./format";
@@ -18,7 +18,8 @@ export async function listBoards() {
       theme: boards.theme,
       // Correlated subqueries: reference the outer row as "boards"."id" explicitly
       // (an interpolated column renders unqualified and binds to the inner table).
-      threadCount: sql<number>`(select count(*)::int from threads t where t.board_id = "boards"."id" and not t.is_archived)`,
+      threadCount: sql<number>`(select count(*)::int from threads t where t.board_id = "boards"."id" and not t.is_archived
+        and exists (select 1 from posts o where o.thread_id = t.id and o.is_op and o.deleted_at is null))`,
       postCount: sql<number>`(select count(*)::int from posts p where p.board_id = "boards"."id" and p.deleted_at is null)`,
       postsToday: sql<number>`(select count(*)::int from posts p where p.board_id = "boards"."id" and p.created_at > now() - interval '24 hours')`,
       lastBump: sql<string | null>`(select max(t.last_bumped_at)::text from threads t where t.board_id = "boards"."id")`,
@@ -33,6 +34,12 @@ export async function getBoard(slug: string) {
   const [board] = await db.select().from(boards).where(eq(boards.slug, slug)).limit(1);
   return board ?? null;
 }
+
+/**
+ * True for a `threads` row whose OP hasn't been deleted by a moderator.
+ * Use only in queries whose outer table is `threads` (not aliased).
+ */
+export const liveOp = sql`exists (select 1 from posts o where o.thread_id = "threads"."id" and o.is_op and o.deleted_at is null)`;
 
 /** Live (non-archived) threads in bump order, pinned first, with their OP. */
 export async function getCatalog(boardId: string) {
@@ -56,7 +63,7 @@ export async function getCatalog(boardId: string) {
       imageMeta: posts.attachmentMeta,
     })
     .from(threads)
-    .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true)))
+    .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true), isNull(posts.deletedAt)))
     .where(and(eq(threads.boardId, boardId), eq(threads.isArchived, false)))
     .orderBy(desc(threads.isPinned), desc(threads.lastBumpedAt));
   return rows.map((r) => ({
@@ -163,7 +170,8 @@ export async function getThreadByOpNo(boardId: string, opNo: number) {
       isArchived: threads.isArchived,
     })
     .from(threads)
-    .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true)))
+    // A thread whose OP was deleted by a moderator is gone as a whole.
+    .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true), isNull(posts.deletedAt)))
     .where(and(eq(threads.boardId, boardId), eq(posts.id, opNo)))
     .limit(1);
   if (!thread) return null;
@@ -176,4 +184,83 @@ export async function getThreadByOpNo(boardId: string, opNo: number) {
     .orderBy(asc(posts.id));
 
   return { ...thread, opNo, posts: rows.map(toPublicPost) };
+}
+
+/** Post numbers in a thread written by this account (for "(You)" on any device). */
+export async function getOwnPostNos(threadId: string, accountId: string): Promise<number[]> {
+  const db = await getDb();
+  const rows = await db
+    .select({ no: posts.id })
+    .from(posts)
+    .where(and(eq(posts.threadId, threadId), eq(posts.accountId, accountId)));
+  return rows.map((r) => r.no);
+}
+
+/**
+ * A post as listed on "My posts" or the admin page: where it lives, a body
+ * excerpt, and moderation state. Never includes poster/IP hashes.
+ */
+const listedPostColumns = {
+  no: posts.id,
+  isOp: posts.isOp,
+  body: posts.body,
+  hasImage: sql<boolean>`${posts.attachmentUrl} is not null`,
+  name: posts.posterName,
+  tripcode: posts.tripcode,
+  createdAt: posts.createdAt,
+  deletedAt: posts.deletedAt,
+  boardSlug: boards.slug,
+  subject: threads.subject,
+  opNo: sql<number>`(select o.id from posts o where o.thread_id = "posts"."thread_id" and o.is_op limit 1)`,
+  threadGone: sql<boolean>`not exists (select 1 from posts o where o.thread_id = "posts"."thread_id" and o.is_op and o.deleted_at is null)`,
+};
+
+export type ListedPost = Awaited<ReturnType<typeof getAccountPosts>>[number];
+
+function listed<T extends { createdAt: Date; deletedAt: Date | null }>(r: T) {
+  return { ...r, createdAt: r.createdAt.toISOString(), deletedAt: r.deletedAt?.toISOString() ?? null };
+}
+
+export async function getAccountPosts(accountId: string, limit = 200) {
+  const db = await getDb();
+  const rows = await db
+    .select(listedPostColumns)
+    .from(posts)
+    .innerJoin(boards, eq(boards.id, posts.boardId))
+    .innerJoin(threads, eq(threads.id, posts.threadId))
+    .where(eq(posts.accountId, accountId))
+    .orderBy(desc(posts.id))
+    .limit(limit);
+  return rows.map(listed);
+}
+
+/** Newest live posts across all boards, for the admin page. */
+export async function getRecentPosts(limit = 50) {
+  const db = await getDb();
+  const rows = await db
+    .select(listedPostColumns)
+    .from(posts)
+    .innerJoin(boards, eq(boards.id, posts.boardId))
+    .innerJoin(threads, eq(threads.id, posts.threadId))
+    .where(isNull(posts.deletedAt))
+    .orderBy(desc(posts.id))
+    .limit(limit);
+  return rows.map(listed);
+}
+
+/** Recently deleted posts, newest deletion first, with who deleted them. */
+export async function getDeletedPosts(limit = 50) {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      ...listedPostColumns,
+      deletedBy: sql<string | null>`(select a.username from accounts a where a.id = "posts"."deleted_by")`,
+    })
+    .from(posts)
+    .innerJoin(boards, eq(boards.id, posts.boardId))
+    .innerJoin(threads, eq(threads.id, posts.threadId))
+    .where(isNotNull(posts.deletedAt))
+    .orderBy(desc(posts.deletedAt))
+    .limit(limit);
+  return rows.map(listed);
 }

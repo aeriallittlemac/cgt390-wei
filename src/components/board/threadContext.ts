@@ -11,6 +11,8 @@ export type ThreadCtx = {
   jumpTo: (no: number) => void;
   /** Open the reply box under `no` and add `>>no` to the draft. */
   quote: (no: number) => void;
+  /** Set only for admins: soft-delete a post (asks for confirmation). */
+  moderate?: { remove: (no: number) => void; busy: number | null };
 };
 
 export const ThreadContext = createContext<ThreadCtx | null>(null);

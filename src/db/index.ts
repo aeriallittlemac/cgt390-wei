@@ -26,6 +26,7 @@ const MIGRATIONS = [
   "supabase/migrations/0002_board_v1.sql",
   "supabase/migrations/0003_boards_lore_fanart_speedrun.sql",
   "supabase/migrations/0004_fanart_description.sql",
+  "supabase/migrations/0005_accounts.sql",
 ];
 
 const TRACKING_TABLE =

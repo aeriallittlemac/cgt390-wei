@@ -9,6 +9,8 @@ import { parseNameField, posterIdentity } from "@/lib/board/identity";
 import { ImageError, processImage, type ProcessedImage } from "@/lib/board/images";
 import { newMediaBase, putMedia } from "@/lib/board/storage";
 import { LIMITS } from "@/lib/board/format";
+import { getViewer } from "@/lib/auth/session";
+import { liveOp } from "@/lib/board/queries";
 
 export type PostState = {
   ok: boolean;
@@ -143,6 +145,7 @@ export async function createReply(_prev: PostState, fd: FormData): Promise<PostS
 
   const { name, tripcode } = parseNameField(input.name);
   const isDev = await isVerified(tripcode);
+  const accountId = (await getViewer())?.id ?? null;
 
   let postNo: number;
   try {
@@ -172,6 +175,7 @@ export async function createReply(_prev: PostState, fd: FormData): Promise<PostS
           body,
           posterHash: id.posterHash,
           ipHash: id.ipHash,
+          accountId,
           isOp: false,
           ...image,
         })
@@ -220,6 +224,7 @@ export async function createThread(_prev: PostState, fd: FormData): Promise<Post
 
   const { name, tripcode } = parseNameField(input.name);
   const isDev = await isVerified(tripcode);
+  const accountId = (await getViewer())?.id ?? null;
   const db = await getDb();
 
   const opNo = await db.transaction(async (tx) => {
@@ -239,6 +244,7 @@ export async function createThread(_prev: PostState, fd: FormData): Promise<Post
         body,
         posterHash: id.posterHash,
         ipHash: id.ipHash,
+        accountId,
         isOp: true,
         ...image,
       })
@@ -248,7 +254,14 @@ export async function createThread(_prev: PostState, fd: FormData): Promise<Post
     const overflow = await tx
       .select({ id: threads.id })
       .from(threads)
-      .where(and(eq(threads.boardId, board.id), eq(threads.isArchived, false), eq(threads.isPinned, false)))
+      .where(
+        and(
+          eq(threads.boardId, board.id),
+          eq(threads.isArchived, false),
+          eq(threads.isPinned, false),
+          liveOp,
+        ),
+      )
       .orderBy(desc(threads.lastBumpedAt))
       .offset(board.threadLimit);
     if (overflow.length > 0) {

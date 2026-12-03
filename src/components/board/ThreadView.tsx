@@ -3,6 +3,7 @@
 import { Fragment, startTransition, useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createReply, type PostState } from "@/app/board/actions";
+import { deletePost } from "@/app/board/mod-actions";
 import { buildBacklinks, type PublicPost } from "@/lib/board/format";
 import { PostCard } from "./PostCard";
 import { ReplyForm, type ReplyDraft } from "./ReplyForm";
@@ -21,6 +22,8 @@ export function ThreadView({
   closed,
   closedReason,
   bumpLimitReached,
+  ownNos = [],
+  isAdmin = false,
 }: {
   board: string;
   opNo: number;
@@ -30,9 +33,17 @@ export function ThreadView({
   closed: boolean;
   closedReason: "archived" | "locked" | null;
   bumpLimitReached: boolean;
+  /** Posts in this thread written by the signed-in account. */
+  ownNos?: number[];
+  isAdmin?: boolean;
 }) {
   const router = useRouter();
-  const [own, setOwn] = useState<Set<number>>(() => new Set());
+  const [localOwn, setOwn] = useState<Set<number>>(() => new Set());
+  const ownKey = ownNos.join(",");
+  // This browser's memory plus the account's posts (works across devices).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const own = useMemo(() => new Set([...localOwn, ...ownNos]), [localOwn, ownKey]);
+  const [busy, setBusy] = useState<number | null>(null);
   const [anchor, setAnchor] = useState<number | null>(null);
   const [focusKey, setFocusKey] = useState(0);
   const [highlight, setHighlight] = useState<number | null>(null);
@@ -104,9 +115,36 @@ export function ThreadView({
     [closed],
   );
 
+  const remove = useCallback(
+    async (no: number) => {
+      const isOp = no === opNo;
+      const ok = window.confirm(
+        isOp
+          ? `Delete thread No.${no}? The whole thread disappears from the board. You can restore it from the Admin page.`
+          : `Delete post No.${no}? You can restore it from the Admin page.`,
+      );
+      if (!ok) return;
+      setBusy(no);
+      try {
+        const res = await deletePost(no);
+        if (!res.ok) {
+          window.alert(res.error);
+          return;
+        }
+        if (res.wasOp) router.push(`/board/${board}`);
+        else router.refresh();
+      } finally {
+        setBusy(null);
+      }
+    },
+    [board, opNo, router],
+  );
+
+  const moderate = useMemo(() => (isAdmin ? { remove, busy } : undefined), [isAdmin, remove, busy]);
+
   const ctx: ThreadCtx = useMemo(
-    () => ({ opNo, postsByNo, own, jumpTo, quote }),
-    [opNo, postsByNo, own, jumpTo, quote],
+    () => ({ opNo, postsByNo, own, jumpTo, quote, moderate }),
+    [opNo, postsByNo, own, jumpTo, quote, moderate],
   );
 
   function submit() {
