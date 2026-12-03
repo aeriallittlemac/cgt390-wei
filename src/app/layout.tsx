@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import { getViewer } from "@/lib/auth/session";
 import { signOut } from "@/app/account/actions";
 import "./globals.css";
@@ -11,6 +12,11 @@ export const metadata: Metadata = {
   },
   description: "Anonymous imageboard for the I Wanna Be community. No account needed.",
 };
+
+// Google Analytics: production deploy only, so local dev and Vercel preview
+// deploys don't pollute the stats. NEXT_PUBLIC_GA_ID overrides the default.
+const GA_ID = process.env.NEXT_PUBLIC_GA_ID || "G-YNCV170XSN";
+const trackAnalytics = process.env.VERCEL_ENV === "production";
 
 export default async function RootLayout({
   children,
@@ -58,6 +64,7 @@ export default async function RootLayout({
           </footer>
         </div>
       </body>
+      {trackAnalytics && <GoogleAnalytics gaId={GA_ID} />}
     </html>
   );
 }
