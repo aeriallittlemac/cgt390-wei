@@ -1,7 +1,14 @@
 import "server-only";
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { boards, posts, threads, verifiedTripcodes, type AttachmentMeta } from "@/db/schema";
+import {
+  bannedImages,
+  boards,
+  posts,
+  threads,
+  verifiedTripcodes,
+  type AttachmentMeta,
+} from "@/db/schema";
 import type { PublicPost } from "./format";
 
 export type BoardSummary = Awaited<ReturnType<typeof listBoards>>[number];
@@ -213,6 +220,7 @@ const listedPostColumns = {
   subject: threads.subject,
   opNo: sql<number>`(select o.id from posts o where o.thread_id = "posts"."thread_id" and o.is_op limit 1)`,
   threadGone: sql<boolean>`not exists (select 1 from posts o where o.thread_id = "posts"."thread_id" and o.is_op and o.deleted_at is null)`,
+  imageBlocked: sql<boolean>`exists (select 1 from banned_images b where b.sha256 = "posts"."image_sha256")`,
 };
 
 export type ListedPost = Awaited<ReturnType<typeof getAccountPosts>>[number];
@@ -246,6 +254,35 @@ export async function getRecentPosts(limit = 50) {
     .orderBy(desc(posts.id))
     .limit(limit);
   return rows.map(listed);
+}
+
+export type BlockedImage = Awaited<ReturnType<typeof getBlockedImages>>[number];
+
+/** The image blocklist, newest first, with where each entry came from. */
+export async function getBlockedImages(limit = 100) {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      id: bannedImages.id,
+      createdAt: bannedImages.createdAt,
+      hitCount: bannedImages.hitCount,
+      lastHitAt: bannedImages.lastHitAt,
+      exactOnly: sql<boolean>`${bannedImages.dhash} is null`,
+      sourceNo: bannedImages.sourcePostId,
+      thumbUrl: posts.attachmentThumbUrl,
+      boardSlug: boards.slug,
+      blockedBy: sql<string | null>`(select a.username from accounts a where a.id = ${bannedImages.createdBy})`,
+    })
+    .from(bannedImages)
+    .leftJoin(posts, eq(posts.id, bannedImages.sourcePostId))
+    .leftJoin(boards, eq(boards.id, posts.boardId))
+    .orderBy(desc(bannedImages.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({
+    ...r,
+    createdAt: r.createdAt.toISOString(),
+    lastHitAt: r.lastHitAt?.toISOString() ?? null,
+  }));
 }
 
 /** Recently deleted posts, newest deletion first, with who deleted them. */

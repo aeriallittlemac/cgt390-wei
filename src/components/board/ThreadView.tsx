@@ -124,9 +124,14 @@ export function ThreadView({
           : `Delete post No.${no}? You can restore it from the Admin page.`,
       );
       if (!ok) return;
+      const blockImage =
+        Boolean(postsByNo.get(no)?.image) &&
+        window.confirm(
+          "Also block this image from being posted again?\n\nOK = block it (exact and near-identical copies)\nCancel = just delete the post",
+        );
       setBusy(no);
       try {
-        const res = await deletePost(no);
+        const res = await deletePost(no, { blockImage });
         if (!res.ok) {
           window.alert(res.error);
           return;
@@ -137,7 +142,7 @@ export function ThreadView({
         setBusy(null);
       }
     },
-    [board, opNo, router],
+    [board, opNo, postsByNo, router],
   );
 
   const moderate = useMemo(() => (isAdmin ? { remove, busy } : undefined), [isAdmin, remove, busy]);

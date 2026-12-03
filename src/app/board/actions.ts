@@ -11,6 +11,7 @@ import { newMediaBase, putMedia } from "@/lib/board/storage";
 import { LIMITS } from "@/lib/board/format";
 import { getViewer } from "@/lib/auth/session";
 import { liveOp } from "@/lib/board/queries";
+import { findBlockedImage } from "@/lib/board/blocklist";
 
 export type PostState = {
   ok: boolean;
@@ -104,7 +105,12 @@ async function isVerified(tripcode: string | null): Promise<boolean> {
 async function prepareImage(file: File | null) {
   if (!file) return null;
   try {
-    return await storeImage(await processImage(file));
+    const img = await processImage(file);
+    // Checked before anything is stored, so a blocked image never reaches storage.
+    if (await findBlockedImage(img.sha256, [img.dhash, img.dhashMirror])) {
+      throw new ImageError("This image was removed by a moderator and can't be posted again.");
+    }
+    return await storeImage(img);
   } catch (e) {
     if (e instanceof ImageError) throw e;
     console.error("[board] image pipeline failed", e);

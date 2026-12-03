@@ -223,6 +223,21 @@ export const bans = pgTable(
   }),
 );
 
+export const bannedImages = pgTable("banned_images", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  sha256: text("sha256").notNull().unique(),
+  /** Null for nearly uniform images (fingerprint too generic to compare). */
+  dhash: text("dhash"),
+  reason: text("reason").notNull().default(""),
+  sourcePostId: bigint("source_post_id", { mode: "number" }).references(() => posts.id, {
+    onDelete: "set null",
+  }),
+  createdBy: uuid("created_by").references(() => accounts.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  hitCount: integer("hit_count").notNull().default(0),
+  lastHitAt: timestamp("last_hit_at", { withTimezone: true }),
+});
+
 export const verifiedTripcodes = pgTable("verified_tripcodes", {
   tripcode: text("tripcode").primaryKey(),
   label: text("label").notNull().default("Dev"),

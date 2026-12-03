@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth/session";
-import { getDeletedPosts, getRecentPosts } from "@/lib/board/queries";
+import { getBlockedImages, getDeletedPosts, getRecentPosts } from "@/lib/board/queries";
 import { PostList } from "@/components/account/PostList";
+import { BlockedImageList } from "@/components/account/BlockedImageList";
 
 export const metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,11 @@ export default async function AdminPage() {
     );
   }
 
-  const [recent, deleted] = await Promise.all([getRecentPosts(), getDeletedPosts()]);
+  const [recent, deleted, blocked] = await Promise.all([
+    getRecentPosts(),
+    getDeletedPosts(),
+    getBlockedImages(),
+  ]);
 
   return (
     <div className="space-y-8">
@@ -43,6 +48,17 @@ export default async function AdminPage() {
       <section className="space-y-3">
         <h2 className="font-semibold">Recently deleted</h2>
         <PostList posts={deleted} mod empty="Nothing has been deleted." />
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-semibold">Blocked images</h2>
+          <p className="max-w-prose text-xs text-muted">
+            Uploads matching these are rejected, including resized, re-saved, and mirrored copies.
+            Heavily cropped or edited versions can still get through.
+          </p>
+        </div>
+        <BlockedImageList images={blocked} />
       </section>
     </div>
   );

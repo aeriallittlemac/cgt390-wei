@@ -15,6 +15,9 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
   (`/me`), "(You)" across devices. Posts stay anonymous: usernames are never shown.
 - ✅ **Human moderation:** admins (usernames in `ADMIN_USERNAMES`) get Delete buttons on
   posts and an `/admin` page with recent posts and undo for deletions.
+- ✅ **Image blocklist:** when deleting a post with an image, admins can block it. Exact,
+  resized/re-saved, and mirrored copies are rejected at upload (sha256 + dHash);
+  managed under Blocked images on `/admin`.
 - ⬜ M3 archive search · ⬜ M4 animation/art pass · ⬜ M5 usability test
 
 ## Local development

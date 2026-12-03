@@ -41,7 +41,15 @@ export function PostList({ posts, mod, empty }: { posts: Row[]; mod?: boolean; e
               </div>
               <p className={`line-clamp-2 break-words ${removed ? "text-faint line-through" : ""}`}>{excerpt}</p>
             </div>
-            {mod && <ModButton no={p.no} deleted={Boolean(p.deletedAt)} isOp={p.isOp} />}
+            {mod && (
+              <ModButton
+                no={p.no}
+                deleted={Boolean(p.deletedAt)}
+                isOp={p.isOp}
+                hasImage={p.hasImage}
+                imageBlocked={p.imageBlocked}
+              />
+            )}
           </li>
         );
       })}

@@ -24,6 +24,8 @@ export type ProcessedImage = {
   meta: AttachmentMeta;
   sha256: string;
   dhash: string;
+  /** dHash of the left-right mirrored image, to catch flipped reposts. Not stored. */
+  dhashMirror: string;
 };
 
 /**
@@ -93,12 +95,14 @@ export async function processImage(file: File): Promise<ProcessedImage> {
     },
     sha256: createHash("sha256").update(input).digest("hex"),
     dhash: await dHash(input),
+    dhashMirror: await dHash(input, true),
   };
 }
 
-async function dHash(input: Buffer): Promise<string> {
-  const px = await sharp(input)
-    .rotate()
+async function dHash(input: Buffer, mirror = false): Promise<string> {
+  let img = sharp(input).rotate();
+  if (mirror) img = img.flop();
+  const px = await img
     .grayscale()
     .resize(9, 8, { fit: "fill" })
     .raw()
