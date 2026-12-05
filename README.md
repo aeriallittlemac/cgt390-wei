@@ -28,6 +28,8 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
   menu's tilted playing cards, the white swoosh page transition, room art panning behind
   board titles, and character portraits (`public/game/`, copied from the game's sprites)
   in the margins, empty states, and sign-in pages. Joystix font from the game's datafiles.
+  Admins place the characters at `/admin/layout` (drag on a preview, like the game's scene
+  editor Stage view); saved in the `site_settings` table, live without a redeploy.
 - ⬜ M3 archive search · ⬜ M5 usability test
 
 ## Local development

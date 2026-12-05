@@ -1,5 +1,6 @@
-import { Portrait } from "./Portrait";
-import { ROOMS, ROOM_H, type Character, type RoomKey } from "./characters";
+import { Placed } from "./Placed";
+import { ROOMS, type Character, type RoomKey } from "./characters";
+import { frameOf, type Slot } from "./layout";
 
 /** The game's textbox: a dark box with a white frame and the speaker's name tag. */
 export function TextBox({ name, children, className = "" }: { name?: string; children: React.ReactNode; className?: string }) {
@@ -15,30 +16,32 @@ export function TextBox({ name, children, className = "" }: { name?: string; chi
   );
 }
 
-/** A character beside a textbox: for empty states and small notes. */
-export function Dialogue({ c, children }: { c: Character; children: React.ReactNode }) {
+/** A character standing behind a textbox, for empty states. Layout spot "dialogue". */
+export function Dialogue({ c, slot, children }: { c: Character; slot: Slot; children: React.ReactNode }) {
+  const frame = frameOf("dialogue");
   return (
-    <div className="flex items-end gap-3">
-      <Portrait c={c} scale={1} className="portrait-in shrink-0" />
-      <TextBox name={c.name} className="mb-4 flex-1">{children}</TextBox>
+    <div className="@container relative mx-auto w-full overflow-hidden" style={{ maxWidth: frame.w, aspectRatio: `${frame.w} / ${frame.h}` }}>
+      <Placed slot={slot} c={c} frame={frame} />
+      <div className="absolute inset-x-3 bottom-3">
+        <TextBox name={c.name}>{children}</TextBox>
+      </div>
     </div>
   );
 }
 
-/** A little game screen: room art at 2x, a character standing in it, a textbox along the bottom. */
-export function GameScene({ room, c, children }: { room: RoomKey; c: Character; children: React.ReactNode }) {
+/** A little game screen: room art, a character standing in it, a textbox along the bottom. Spot "scene". */
+export function GameScene({ room, c, slot, children }: { room: RoomKey; c: Character; slot: Slot; children: React.ReactNode }) {
   const r = ROOMS[room];
+  const frame = frameOf("scene");
   return (
     <div
-      className="relative overflow-hidden rounded-lg border-[3px] border-black bg-black shadow-[4px_5px_0_rgba(0,0,0,0.35)]"
-      style={{ aspectRatio: `${r.w} / ${ROOM_H}` }}
+      className="@container relative overflow-hidden rounded-lg border-[3px] border-black bg-black shadow-[4px_5px_0_rgba(0,0,0,0.35)]"
+      style={{ aspectRatio: `${frame.w} / ${frame.h}` }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={r.src} alt="" className="pixelated absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-black/20" />
-      <div className="absolute bottom-0 left-[6%] h-[92%]">
-        <Portrait c={c} scale={2} className="portrait-in h-full w-auto" />
-      </div>
+      <Placed slot={slot} c={c} frame={frame} />
       <div className="absolute inset-x-3 bottom-3">
         <TextBox name={c.name}>{children}</TextBox>
       </div>

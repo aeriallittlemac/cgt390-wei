@@ -4,6 +4,7 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 import { getViewer } from "@/lib/auth/session";
 import { signOut } from "@/app/account/actions";
 import { Cameos } from "@/components/game/Cameos";
+import { getLayout } from "@/lib/site/layout";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -24,7 +25,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const viewer = await getViewer();
+  const [viewer, layout] = await Promise.all([getViewer(), getLayout()]);
 
   return (
     <html lang="en">
@@ -61,7 +62,7 @@ export default async function RootLayout({
               </nav>
             </div>
           </header>
-          <Cameos />
+          <Cameos layout={layout} />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
           <footer className="border-t border-line py-5 text-center text-xs text-faint">
             No account needed. Posts are public and archived; signing in only lets you find your own.

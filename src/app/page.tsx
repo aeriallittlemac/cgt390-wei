@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { listBoards } from "@/lib/board/queries";
 import { RelativeTime } from "@/components/board/RelativeTime";
-import { Portrait } from "@/components/game/Portrait";
+import { Placed } from "@/components/game/Placed";
+import { frameOf } from "@/components/game/layout";
+import { getLayout } from "@/lib/site/layout";
 import { Suit, SUITS } from "@/components/game/Suit";
 import { randomCharacter } from "@/components/game/characters";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const boards = await listBoards();
+  const [boards, layout] = await Promise.all([listBoards(), getLayout()]);
   // Like the main menu's second page: a random character beside the cards.
   const c = randomCharacter();
 
@@ -42,8 +44,9 @@ export default async function HomePage() {
           </p>
         </div>
 
-        <div className="flex items-end gap-6">
-          <ul className="flex-1 space-y-4 py-2">
+        <div className="relative lg:min-h-[440px]">
+          <Placed slot={layout.home} c={c} frame={frameOf("home")} className="hidden lg:block" />
+          <ul className="relative max-w-3xl space-y-4 py-2">
             {boards.map((b, i) => (
               <li key={b.slug} style={{ marginLeft: `${i * 1.25}rem` }}>
                 <Link
@@ -78,9 +81,6 @@ export default async function HomePage() {
               </li>
             ))}
           </ul>
-          <div className="hidden shrink-0 lg:block">
-            <Portrait c={c} scale={2} className="portrait-in" />
-          </div>
         </div>
       </section>
     </div>

@@ -232,6 +232,14 @@ export const bans = pgTable(
   }),
 );
 
+/** Site-wide settings edited from admin pages, keyed by name (e.g. "layout"). */
+export const siteSettings = pgTable("site_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid("updated_by"),
+});
+
 export const bannedImages = pgTable("banned_images", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   sha256: text("sha256").notNull().unique(),

@@ -9,6 +9,7 @@ import { TagFilter } from "@/components/board/TagFilter";
 import { RoomBanner } from "@/components/game/RoomBanner";
 import { Dialogue } from "@/components/game/Dialogue";
 import { randomCharacter, type RoomKey } from "@/components/game/characters";
+import { getLayout } from "@/lib/site/layout";
 
 // Which of the game's halls pans behind each board's title.
 const BOARD_ROOM: Record<string, RoomKey> = { lore: "3f", fanart: "1f", speedrun: "1f" };
@@ -40,7 +41,7 @@ export default async function CatalogPage({ params, searchParams }: Props) {
 
   // The live catalog is capped at thread_limit (150), so filtering and
   // counting in memory is cheap and keeps the counts consistent with the grid.
-  const all = await getCatalog(board.id);
+  const [all, layout] = await Promise.all([getCatalog(board.id), getLayout()]);
   const counts = new Map<string, number>();
   for (const t of all) for (const tg of t.tags) counts.set(tg, (counts.get(tg) ?? 0) + 1);
   const threads = tag ? all.filter((t) => t.tags.includes(tag)) : all;
@@ -48,7 +49,7 @@ export default async function CatalogPage({ params, searchParams }: Props) {
   return (
     <div {...boardTheme(board.theme)} className="space-y-6">
       <header>
-        <RoomBanner room={BOARD_ROOM[board.slug] ?? "1f"} c={randomCharacter()}>
+        <RoomBanner room={BOARD_ROOM[board.slug] ?? "1f"} c={randomCharacter()} slot={layout.banner}>
           <p className="font-mono text-sm text-accent">/{board.slug}/</p>
           <h1 className="font-pixel pixel-outline mt-1 text-2xl uppercase sm:text-4xl">{board.name}</h1>
           <p className="mt-2 max-w-prose text-sm text-white/85">{board.description}</p>
@@ -64,8 +65,8 @@ export default async function CatalogPage({ params, searchParams }: Props) {
       <TagFilter board={board.slug} tags={board.allowedTags} counts={counts} total={all.length} active={tag} />
 
       {threads.length === 0 ? (
-        <div className="mx-auto max-w-xl py-6">
-          <Dialogue c={randomCharacter()}>
+        <div className="py-6">
+          <Dialogue c={randomCharacter()} slot={layout.dialogue}>
             {tag ? (
               <>
                 No live threads tagged <b>{tag}</b>.{" "}

@@ -2,15 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Portrait } from "./Portrait";
+import { Placed } from "./Placed";
 import { randomCharacter, type Character } from "./characters";
+import type { Layout } from "./layout";
+
+const SCREEN = { w: 1920, scaled: false };
 
 /**
- * Two characters standing in the page margins on wide screens, a new pair on each page
- * (never the ones just shown), sliding in like the main menu's portrait. Picked after
- * mount so server and client markup match. Hidden where a page already has its own.
+ * Two characters standing at the screen's sides on wide screens (layout spots cameoLeft /
+ * cameoRight), a new pair on each page, never the ones just shown. Picked after mount so
+ * server and client markup match. Hidden where a page already has its own character.
  */
-export function Cameos() {
+export function Cameos({ layout }: { layout: Layout }) {
   const pathname = usePathname();
   const last = useRef<string[]>([]);
   const [pair, setPair] = useState<[Character, Character] | null>(null);
@@ -25,12 +28,11 @@ export function Cameos() {
   if (!pair || pathname === "/" || pathname.startsWith("/admin")) return null;
   const [left, right] = pair;
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 bottom-0 z-0 hidden min-[1600px]:block">
-      <div key={`l-${pathname}`} className="portrait-in-left absolute bottom-0 left-4 opacity-90">
-        <Portrait c={left} scale={2} mirror className="block" />
-      </div>
-      <div key={`r-${pathname}`} className="portrait-in absolute bottom-0 right-4 opacity-90">
-        <Portrait c={right} scale={2} className="block" />
+    <div key={pathname} aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+      <style>{`.cameos-gate{display:none}@media (min-width:${layout.cameoMinWidth}px){.cameos-gate{display:block}}`}</style>
+      <div className="cameos-gate">
+        <Placed slot={layout.cameoLeft} c={left} frame={SCREEN} />
+        <Placed slot={layout.cameoRight} c={right} frame={SCREEN} />
       </div>
     </div>
   );

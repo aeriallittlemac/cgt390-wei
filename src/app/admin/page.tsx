@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth/session";
 import {
@@ -68,6 +69,9 @@ export default async function AdminPage() {
           whole thread. Deletes can be undone under Recently deleted.
         </p>
         {aiConfigured() && <p className="text-xs text-faint">AI screening: {MODERATION_MODEL}</p>}
+        <p className="text-sm">
+          <Link href="/admin/layout" className="text-accent underline">Character layout editor</Link>
+        </p>
       </header>
 
       {warnings.length > 0 && (

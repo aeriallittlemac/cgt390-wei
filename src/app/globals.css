@@ -183,20 +183,20 @@ a {
   translate: 1.75rem 0;
 }
 
-/* A character portrait sliding in from the right edge. */
-@keyframes portrait-in {
-  from { opacity: 0; transform: translateX(110%); }
-  to { opacity: 1; transform: none; }
+/* Characters enter from the screen's side (clipped by their frame, if it clips). */
+@keyframes slide-from-right {
+  from { transform: translateX(100vw); }
+  to { transform: none; }
 }
-.portrait-in {
-  animation: portrait-in 0.55s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
+@keyframes slide-from-left {
+  from { transform: translateX(-100vw); }
+  to { transform: none; }
 }
-@keyframes portrait-in-left {
-  from { opacity: 0; transform: translateX(-110%); }
-  to { opacity: 1; transform: none; }
+.slide-from-right {
+  animation: slide-from-right 0.7s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
 }
-.portrait-in-left {
-  animation: portrait-in-left 0.55s cubic-bezier(0.33, 1, 0.68, 1) 0.2s both;
+.slide-from-left {
+  animation: slide-from-left 0.7s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
 }
 
 /* The room art panning past behind the title, as on the main menu. */
@@ -212,7 +212,7 @@ a {
 
 @media (prefers-reduced-motion: reduce) {
   .swoosh { display: none; }
-  .page-in, .game-card, .portrait-in, .portrait-in-left, .room-pan { animation: none; }
+  .page-in, .game-card, .room-pan, .slide-from-left, .slide-from-right { animation: none; }
 }
 
 /* Post anchor targets: don't hide under the sticky header. */
