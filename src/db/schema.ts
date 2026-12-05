@@ -199,6 +199,15 @@ export const posts = pgTable(
     accountId: uuid("account_id").references(() => accounts.id, { onDelete: "set null" }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     deletedBy: uuid("deleted_by").references(() => accounts.id, { onDelete: "set null" }),
+    /** 'ok' | 'held'. Held images live in private storage until an admin approves. */
+    imageStatus: text("image_status").notNull().default("ok"),
+    aiVerdict: text("ai_verdict"),
+    aiCategory: text("ai_category"),
+    aiReason: text("ai_reason"),
+    aiCheckedAt: timestamp("ai_checked_at", { withTimezone: true }),
+    flaggedAt: timestamp("flagged_at", { withTimezone: true }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewedBy: uuid("reviewed_by").references(() => accounts.id, { onDelete: "set null" }),
     reportCount: integer("report_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -241,6 +250,17 @@ export const bannedImages = pgTable("banned_images", {
 export const verifiedTripcodes = pgTable("verified_tripcodes", {
   tripcode: text("tripcode").primaryKey(),
   label: text("label").notNull().default("Dev"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const moderationEvents = pgTable("moderation_events", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  kind: text("kind").notNull(),
+  boardId: uuid("board_id").references(() => boards.id, { onDelete: "set null" }),
+  posterHash: text("poster_hash"),
+  imageSha256: text("image_sha256"),
+  category: text("category"),
+  detail: text("detail").notNull().default(""),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

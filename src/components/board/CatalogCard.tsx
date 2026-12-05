@@ -17,6 +17,8 @@ export function CatalogCard({ board, thread: t }: { board: string; thread: Catal
             loading="lazy"
             className="h-full w-full object-cover"
           />
+        ) : t.imageHeld ? (
+          <p className="p-3 text-center text-xs text-faint">Image held for review</p>
         ) : (
           // Text-only thread: the OP text fills the tile instead of an image.
           <p className="line-clamp-[9] h-full w-full whitespace-pre-line break-words p-3 text-sm leading-snug text-text">

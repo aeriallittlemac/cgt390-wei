@@ -5,6 +5,7 @@ import { formatBytes, type PublicPost } from "@/lib/board/format";
 import { PostBody } from "./PostBody";
 import { QuoteLink } from "./QuoteLink";
 import { RelativeTime } from "./RelativeTime";
+import { ReportButton } from "./ReportButton";
 import { useThread } from "./threadContext";
 
 type Variant = "op" | "reply" | "preview";
@@ -65,6 +66,11 @@ export function PostCard({
             </button>
           </span>
         )}
+        {!preview && ctx && (
+          <span className={ctx.moderate ? "" : "ml-auto"}>
+            <ReportButton no={post.no} />
+          </span>
+        )}
         {!preview && ctx?.moderate && (
           <button
             type="button"
@@ -77,6 +83,14 @@ export function PostCard({
           </button>
         )}
       </header>
+
+      {post.imageHeld && (
+        <div
+          className={`${preview ? "h-16 w-20" : "h-32 w-40"} float-left mb-1 mr-4 grid place-items-center rounded border border-dashed border-line p-2 text-center text-[11px] text-faint`}
+        >
+          Image held for review
+        </div>
+      )}
 
       {post.image && (
         <figure className={expanded ? "mb-2" : "float-left mb-1 mr-4"}>

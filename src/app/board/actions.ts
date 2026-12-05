@@ -2,12 +2,15 @@
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { boards, posts, threads, verifiedTripcodes } from "@/db/schema";
+import { boards, moderationEvents, posts, threads, verifiedTripcodes } from "@/db/schema";
 import { parseNameField, posterIdentity } from "@/lib/board/identity";
 import { ImageError, processImage, type ProcessedImage } from "@/lib/board/images";
-import { newMediaBase, putMedia } from "@/lib/board/storage";
+import { newMediaBase, putHeld, putPublic, uploadsAvailable } from "@/lib/board/storage";
+import { screenImage } from "@/lib/moderation/screen";
+import { screenPostText } from "@/lib/moderation/posts";
 import { LIMITS } from "@/lib/board/format";
 import { getViewer } from "@/lib/auth/session";
 import { liveOp } from "@/lib/board/queries";
@@ -76,11 +79,13 @@ async function cooldownLeft(posterHash: string, seconds: number, opOnly: boolean
   return Math.max(0, Math.ceil(seconds - elapsed));
 }
 
-async function storeImage(img: ProcessedImage) {
+/** Public when screening passed; private ("held") when a human must look first. */
+async function storeImage(img: ProcessedImage, held: boolean) {
   const base = newMediaBase();
+  const put = held ? putHeld : putPublic;
   const [url, thumbUrl] = await Promise.all([
-    putMedia(`${base}.${img.fullExt}`, img.full, img.meta.mime),
-    putMedia(`${base}s.webp`, img.thumb, "image/webp"),
+    put(`${base}.${img.fullExt}`, img.full, img.meta.mime),
+    put(`${base}s.webp`, img.thumb, "image/webp"),
   ]);
   return {
     attachmentUrl: url,
@@ -88,6 +93,8 @@ async function storeImage(img: ProcessedImage) {
     attachmentMeta: img.meta,
     imageSha256: img.sha256,
     imageDhash: img.dhash,
+    imageStatus: held ? "held" : "ok",
+    ...(held ? { flaggedAt: new Date() } : {}),
   };
 }
 
@@ -102,15 +109,41 @@ async function isVerified(tripcode: string | null): Promise<boolean> {
   return Boolean(row);
 }
 
-async function prepareImage(file: File | null) {
+type ImageContext = { boardId: string; boardSlug: string; posterHash: string; caption: string };
+
+/**
+ * Every upload is screened BEFORE anything is stored:
+ *   1. blocklist (images moderators removed)  → rejected
+ *   2. AI screening                           → ok:      published
+ *                                               remove/refused: rejected, never stored, logged
+ *                                               flag/error/skipped: stored privately, held for a human
+ */
+async function prepareImage(file: File | null, ctx: ImageContext) {
   if (!file) return null;
+  if (!uploadsAvailable()) {
+    throw new ImageError("Image uploads aren't set up on this site yet. Post without an image.");
+  }
   try {
     const img = await processImage(file);
-    // Checked before anything is stored, so a blocked image never reaches storage.
     if (await findBlockedImage(img.sha256, [img.dhash, img.dhashMirror])) {
       throw new ImageError("This image was removed by a moderator and can't be posted again.");
     }
-    return await storeImage(img);
+
+    const screening = await screenImage(ctx.boardSlug, img.full, ctx.caption);
+    if (screening.verdict === "remove" || screening.verdict === "refused") {
+      const db = await getDb();
+      await db.insert(moderationEvents).values({
+        kind: screening.verdict === "refused" ? "image_refused" : "image_rejected",
+        boardId: ctx.boardId,
+        posterHash: ctx.posterHash,
+        imageSha256: img.sha256,
+        category: screening.category,
+        detail: screening.reason,
+      });
+      throw new ImageError("This image can't be posted here.");
+    }
+    const held = screening.verdict !== "ok";
+    return { fields: await storeImage(img, held), screening };
   } catch (e) {
     if (e instanceof ImageError) throw e;
     console.error("[board] image pipeline failed", e);
@@ -142,12 +175,18 @@ export async function createReply(_prev: PostState, fd: FormData): Promise<PostS
   const wait = await cooldownLeft(id.posterHash, COOLDOWN_REPLY_S, false);
   if (wait > 0) return fail(`Slow down. You can post again in ${wait}s.`);
 
-  let image;
+  let prepared;
   try {
-    image = await prepareImage(input.image);
+    prepared = await prepareImage(input.image, {
+      boardId: board.id,
+      boardSlug: board.slug,
+      posterHash: id.posterHash,
+      caption: body,
+    });
   } catch (e) {
     return fail((e as Error).message);
   }
+  const image = prepared?.fields;
 
   const { name, tripcode } = parseNameField(input.name);
   const isDev = await isVerified(tripcode);
@@ -193,6 +232,9 @@ export async function createReply(_prev: PostState, fd: FormData): Promise<PostS
     throw e;
   }
 
+  // Text screening runs after the response is sent, so posting stays fast.
+  after(() => screenPostText(postNo, prepared?.screening ?? null));
+
   revalidatePath(`/board/${board.slug}`);
   revalidatePath(`/board/${board.slug}/thread/${input.opNo}`);
   return { ok: true, postNo, nonce: Date.now() };
@@ -221,12 +263,18 @@ export async function createThread(_prev: PostState, fd: FormData): Promise<Post
   const wait = await cooldownLeft(id.posterHash, COOLDOWN_THREAD_S, true);
   if (wait > 0) return fail(`You can start another thread in ${wait}s.`);
 
-  let image;
+  let prepared;
   try {
-    image = await prepareImage(input.image);
+    prepared = await prepareImage(input.image, {
+      boardId: board.id,
+      boardSlug: board.slug,
+      posterHash: id.posterHash,
+      caption: [subject, body].filter(Boolean).join("\n"),
+    });
   } catch (e) {
     return fail((e as Error).message);
   }
+  const image = prepared?.fields;
 
   const { name, tripcode } = parseNameField(input.name);
   const isDev = await isVerified(tripcode);
@@ -278,6 +326,8 @@ export async function createThread(_prev: PostState, fd: FormData): Promise<Post
     }
     return op!.no;
   });
+
+  after(() => screenPostText(opNo, prepared?.screening ?? null));
 
   revalidatePath(`/board/${board.slug}`);
   revalidatePath("/");

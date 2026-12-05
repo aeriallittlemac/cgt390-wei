@@ -24,6 +24,8 @@ export type PublicPost = {
     width: number;
     height: number;
   } | null;
+  /** The post has an image that's hidden until a moderator reviews it. */
+  imageHeld: boolean;
 };
 
 export type Segment = { kind: "text"; text: string } | { kind: "quote"; no: number };

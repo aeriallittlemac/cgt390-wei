@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import {
   bannedImages,
   boards,
+  moderationEvents,
   posts,
   threads,
   verifiedTripcodes,
@@ -68,13 +69,18 @@ export async function getCatalog(boardId: string) {
       opIsDev: posts.isDev,
       thumbUrl: posts.attachmentThumbUrl,
       imageMeta: posts.attachmentMeta,
+      imageStatus: posts.imageStatus,
     })
     .from(threads)
     .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true), isNull(posts.deletedAt)))
     .where(and(eq(threads.boardId, boardId), eq(threads.isArchived, false)))
     .orderBy(desc(threads.isPinned), desc(threads.lastBumpedAt));
-  return rows.map((r) => ({
+  return rows.map(({ imageStatus, ...r }) => ({
     ...r,
+    // Held images stay hidden in the catalog too.
+    thumbUrl: imageStatus === "held" ? null : r.thumbUrl,
+    imageMeta: imageStatus === "held" ? null : r.imageMeta,
+    imageHeld: imageStatus === "held" && Boolean(r.thumbUrl),
     lastBumpedAt: r.lastBumpedAt.toISOString(),
     createdAt: r.createdAt.toISOString(),
   }));
@@ -111,6 +117,7 @@ const publicPostColumns = {
   url: posts.attachmentUrl,
   thumbUrl: posts.attachmentThumbUrl,
   meta: posts.attachmentMeta,
+  imageStatus: posts.imageStatus,
 };
 
 type PublicPostRow = {
@@ -125,10 +132,14 @@ type PublicPostRow = {
   url: string | null;
   thumbUrl: string | null;
   meta: AttachmentMeta | null;
+  imageStatus: string;
 };
 
 function toPublicPost(r: PublicPostRow): PublicPost {
+  // A held image is never exposed publicly, not even its private ref.
+  const held = r.imageStatus === "held";
   return {
+    imageHeld: held && Boolean(r.url),
     no: r.no,
     isOp: r.isOp,
     name: r.name,
@@ -138,7 +149,7 @@ function toPublicPost(r: PublicPostRow): PublicPost {
     body: r.body,
     createdAt: r.createdAt.toISOString(),
     image:
-      r.url && r.thumbUrl && r.meta
+      !held && r.url && r.thumbUrl && r.meta
         ? {
             url: r.url,
             thumbUrl: r.thumbUrl,
@@ -256,6 +267,69 @@ export async function getRecentPosts(limit = 50) {
   return rows.map(listed);
 }
 
+/** URL an ADMIN page can use for an image: held refs go through the admin-only route. */
+export function adminImageUrl(ref: string | null): string | null {
+  if (!ref) return null;
+  return ref.startsWith("held/") ? `/admin/held/${ref.slice("held/".length)}` : ref;
+}
+
+export type QueueItem = Awaited<ReturnType<typeof getReviewQueue>>[number];
+
+/**
+ * Posts waiting for a human: flagged or removed by the AI, images held for
+ * review, or reported. Oldest first, so nothing waits forever.
+ */
+export async function getReviewQueue(limit = 100) {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      ...listedPostColumns,
+      deletedBy: posts.deletedBy,
+      imageStatus: posts.imageStatus,
+      thumbRef: posts.attachmentThumbUrl,
+      fullRef: posts.attachmentUrl,
+      aiVerdict: posts.aiVerdict,
+      aiCategory: posts.aiCategory,
+      aiReason: posts.aiReason,
+      flaggedAt: posts.flaggedAt,
+      openReports: sql<number>`(select count(*)::int from reports r where r.post_id = "posts"."id" and r.resolved_at is null)`,
+      reportReasons: sql<string[]>`coalesce((select array_agg(distinct r.reason) from reports r where r.post_id = "posts"."id" and r.resolved_at is null), '{}')`,
+    })
+    .from(posts)
+    .innerJoin(boards, eq(boards.id, posts.boardId))
+    .innerJoin(threads, eq(threads.id, posts.threadId))
+    .where(and(isNotNull(posts.flaggedAt), isNull(posts.reviewedAt)))
+    .orderBy(asc(posts.flaggedAt))
+    .limit(limit);
+  return rows.map(({ thumbRef, fullRef, flaggedAt, ...r }) => ({
+    ...listed(r),
+    removedByAi: Boolean(r.deletedAt) && r.deletedBy === null,
+    thumbUrl: adminImageUrl(thumbRef),
+    fullUrl: adminImageUrl(fullRef),
+    flaggedAt: flaggedAt?.toISOString() ?? null,
+  }));
+}
+
+/** Uploads rejected before storage (images themselves are never kept). */
+export async function getModerationEvents(limit = 50) {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      id: moderationEvents.id,
+      kind: moderationEvents.kind,
+      category: moderationEvents.category,
+      detail: moderationEvents.detail,
+      imageSha256: moderationEvents.imageSha256,
+      boardSlug: boards.slug,
+      createdAt: moderationEvents.createdAt,
+    })
+    .from(moderationEvents)
+    .leftJoin(boards, eq(boards.id, moderationEvents.boardId))
+    .orderBy(desc(moderationEvents.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+}
+
 export type BlockedImage = Awaited<ReturnType<typeof getBlockedImages>>[number];
 
 /** The image blocklist, newest first, with where each entry came from. */
@@ -280,6 +354,7 @@ export async function getBlockedImages(limit = 100) {
     .limit(limit);
   return rows.map((r) => ({
     ...r,
+    thumbUrl: adminImageUrl(r.thumbUrl),
     createdAt: r.createdAt.toISOString(),
     lastHitAt: r.lastHitAt?.toISOString() ?? null,
   }));

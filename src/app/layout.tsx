@@ -61,6 +61,8 @@ export default async function RootLayout({
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
           <footer className="border-t border-line py-5 text-center text-xs text-faint">
             No account needed. Posts are public and archived; signing in only lets you find your own.
+            <br />
+            Posts and images are screened by an AI service (Anthropic) to catch rule-breaking content.
           </footer>
         </div>
       </body>

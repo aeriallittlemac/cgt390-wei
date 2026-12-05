@@ -1,8 +1,18 @@
 import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/auth/session";
-import { getBlockedImages, getDeletedPosts, getRecentPosts } from "@/lib/board/queries";
+import {
+  getBlockedImages,
+  getDeletedPosts,
+  getModerationEvents,
+  getRecentPosts,
+  getReviewQueue,
+} from "@/lib/board/queries";
+import { aiConfigured, MODERATION_MODEL } from "@/lib/moderation/screen";
+import { uploadsAvailable } from "@/lib/board/storage";
 import { PostList } from "@/components/account/PostList";
 import { BlockedImageList } from "@/components/account/BlockedImageList";
+import { ReviewQueue } from "@/components/account/ReviewQueue";
+import { RelativeTime } from "@/components/board/RelativeTime";
 
 export const metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -24,21 +34,64 @@ export default async function AdminPage() {
     );
   }
 
-  const [recent, deleted, blocked] = await Promise.all([
+  const [queue, recent, deleted, blocked, events] = await Promise.all([
+    getReviewQueue(),
     getRecentPosts(),
     getDeletedPosts(),
     getBlockedImages(),
+    getModerationEvents(),
   ]);
+
+  const warnings: React.ReactNode[] = [];
+  if (!uploadsAvailable()) {
+    warnings.push(
+      <>Image uploads are off: no storage. In Vercel, open Storage, create a <b>Blob</b> store, connect it to this project, and redeploy.</>,
+    );
+  }
+  if (!aiConfigured()) {
+    warnings.push(
+      <>AI screening is off (<code>ANTHROPIC_API_KEY</code> isn&apos;t set). Every uploaded image is held here until you approve it, and text isn&apos;t screened.</>,
+    );
+  }
+  if (!process.env.CSAM_HASH_MATCHING) {
+    warnings.push(
+      <>Uploads aren&apos;t checked against databases of known child sexual abuse material (PhotoDNA or Cloudflare&apos;s CSAM Scanning Tool). AI screening and reports are not a substitute. Set <code>CSAM_HASH_MATCHING</code> once one is in place.</>,
+    );
+  }
 
   return (
     <div className="space-y-8">
       <header className="space-y-1">
         <h1 className="text-2xl font-bold tracking-tight">Admin</h1>
         <p className="max-w-prose text-sm text-muted">
-          Delete posts here or with the Delete button on any post in a thread. Deleting a
-          thread&apos;s first post removes the whole thread. Deletes can be undone below.
+          Review flagged and reported posts first. Deleting a thread&apos;s first post removes the
+          whole thread. Deletes can be undone under Recently deleted.
         </p>
+        {aiConfigured() && <p className="text-xs text-faint">AI screening: {MODERATION_MODEL}</p>}
       </header>
+
+      {warnings.length > 0 && (
+        <ul className="space-y-2">
+          {warnings.map((w, i) => (
+            <li key={i} className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-text">
+              {w}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-semibold">
+            Review queue {queue.length > 0 && <span className="text-danger">({queue.length})</span>}
+          </h2>
+          <p className="max-w-prose text-xs text-muted">
+            Flagged or removed by the AI, images held for review, and reported posts. Approve shows
+            the post and its image and closes its reports; Delete removes it.
+          </p>
+        </div>
+        <ReviewQueue items={queue} />
+      </section>
 
       <section className="space-y-3">
         <h2 className="font-semibold">Recent posts</h2>
@@ -59,6 +112,33 @@ export default async function AdminPage() {
           </p>
         </div>
         <BlockedImageList images={blocked} />
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="font-semibold">Rejected uploads</h2>
+          <p className="max-w-prose text-xs text-muted">
+            Images the AI screener rejected before they were stored. The images themselves are
+            never kept.
+          </p>
+        </div>
+        {events.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
+            None yet.
+          </p>
+        ) : (
+          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface text-xs">
+            {events.map((e) => (
+              <li key={e.id} className="flex flex-wrap gap-x-3 gap-y-1 p-3 text-faint">
+                <span className="font-mono text-accent">/{e.boardSlug ?? "?"}/</span>
+                <span className="text-danger">{e.kind === "image_refused" ? "AI declined to review" : "rejected"}</span>
+                {e.category && <span className="text-text">{e.category.replaceAll("_", " ")}</span>}
+                <RelativeTime iso={e.createdAt} />
+                {e.detail && <span className="basis-full text-muted">{e.detail}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

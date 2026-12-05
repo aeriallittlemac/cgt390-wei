@@ -1,55 +1,39 @@
 "use server";
 
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { bannedImages, boards, posts, threads } from "@/db/schema";
+import { bannedImages, posts } from "@/db/schema";
 import { getViewer } from "@/lib/auth/session";
 import { usableDhash } from "@/lib/board/blocklist";
+import {
+  findPost,
+  markReviewed,
+  refreshBoard,
+  releaseImage,
+  softDelete,
+  undelete,
+  type ModPost,
+} from "@/lib/moderation/posts";
 
-// Human moderation. Deletes are soft (deleted_at + deleted_by) so a mistake can
-// be undone from /admin. Deleting an OP hides the whole thread; deleting a
-// reply removes it from the thread and its reply/image counts.
+// Human moderation. Every action re-checks admin status on the server.
+// Deletes are soft (deleted_at + deleted_by) so a mistake can be undone from
+// /admin. Deleting an OP hides the whole thread.
 
 export type ModResult =
   | { ok: true; wasOp: boolean; boardSlug: string }
   | { ok: false; error: string };
+type Simple = { ok: true } | { ok: false; error: string };
 
 async function requireAdmin() {
   const viewer = await getViewer();
   return viewer?.isAdmin ? viewer : null;
 }
 
-async function findPost(no: number) {
-  const db = await getDb();
-  const [row] = await db
-    .select({
-      id: posts.id,
-      threadId: posts.threadId,
-      isOp: posts.isOp,
-      hasImage: sql<boolean>`${posts.attachmentUrl} is not null`,
-      imageSha256: posts.imageSha256,
-      imageDhash: posts.imageDhash,
-      deletedAt: posts.deletedAt,
-      boardSlug: boards.slug,
-    })
-    .from(posts)
-    .innerJoin(boards, eq(boards.id, posts.boardId))
-    .where(eq(posts.id, no))
-    .limit(1);
-  return row ?? null;
-}
-
-function refresh(boardSlug: string) {
-  revalidatePath("/");
-  revalidatePath(`/board/${boardSlug}`, "layout");
-  revalidatePath("/admin");
-}
-
-type Post = NonNullable<Awaited<ReturnType<typeof findPost>>>;
+const validNo = (no: unknown): no is number => Number.isSafeInteger(no) && (no as number) > 0;
 
 /** Add a post's image to the blocklist. No-op if it has no image or is already listed. */
-async function addToBlocklist(post: Post, adminId: string) {
+async function addToBlocklist(post: ModPost, adminId: string) {
   if (!post.imageSha256) return false;
   const db = await getDb();
   await db
@@ -65,46 +49,52 @@ async function addToBlocklist(post: Post, adminId: string) {
   return true;
 }
 
-export async function deletePost(
-  no: number,
-  opts: { blockImage?: boolean } = {},
-): Promise<ModResult> {
+export async function deletePost(no: number, opts: { blockImage?: boolean } = {}): Promise<ModResult> {
   const admin = await requireAdmin();
   if (!admin) return { ok: false, error: "Only admins can delete posts." };
-  if (!Number.isSafeInteger(no) || no <= 0) return { ok: false, error: "Invalid post number." };
+  if (!validNo(no)) return { ok: false, error: "Invalid post number." };
 
   const post = await findPost(no);
   if (!post) return { ok: false, error: "That post doesn't exist." };
-  if (opts.blockImage === true) await addToBlocklist(post, admin.id);
-  if (post.deletedAt) return { ok: true, wasOp: post.isOp, boardSlug: post.boardSlug };
+  if (opts?.blockImage === true) await addToBlocklist(post, admin.id);
+  // An AI-removed post stays deleted but now counts as removed by this admin.
+  if (post.deletedAt && post.deletedBy === null) {
+    const db = await getDb();
+    await db.update(posts).set({ deletedBy: admin.id }).where(eq(posts.id, post.id));
+  }
+  if (!post.deletedAt) await softDelete(post, admin.id);
+  await markReviewed(post.id, admin.id);
 
-  const db = await getDb();
-  await db.transaction(async (tx) => {
-    const changed = await tx
-      .update(posts)
-      .set({ deletedAt: new Date(), deletedBy: admin.id })
-      .where(and(eq(posts.id, no), isNull(posts.deletedAt)))
-      .returning({ id: posts.id });
-    if (changed.length > 0 && !post.isOp) {
-      await tx
-        .update(threads)
-        .set({
-          replyCount: sql`greatest(${threads.replyCount} - 1, 0)`,
-          imageCount: sql`greatest(${threads.imageCount} - ${post.hasImage ? 1 : 0}, 0)`,
-        })
-        .where(eq(threads.id, post.threadId));
-    }
-  });
+  refreshBoard(post.boardSlug);
+  return { ok: true, wasOp: post.isOp, boardSlug: post.boardSlug };
+}
 
-  refresh(post.boardSlug);
+/**
+ * Approve: the post is fine. Restores it if the AI filter removed it, shows a
+ * held image, resolves its reports, and takes it out of the review queue.
+ */
+export async function approvePost(no: number): Promise<ModResult> {
+  const admin = await requireAdmin();
+  if (!admin) return { ok: false, error: "Only admins can approve posts." };
+  if (!validNo(no)) return { ok: false, error: "Invalid post number." };
+
+  const post = await findPost(no);
+  if (!post) return { ok: false, error: "That post doesn't exist." };
+  if (post.imageStatus === "held" && !(await releaseImage(post))) {
+    return { ok: false, error: "Couldn't publish the held image. Try again, or delete the post." };
+  }
+  if (post.deletedAt && post.deletedBy === null) await undelete(post);
+  await markReviewed(post.id, admin.id);
+
+  refreshBoard(post.boardSlug);
   return { ok: true, wasOp: post.isOp, boardSlug: post.boardSlug };
 }
 
 /** Block an already-deleted post's image (from the admin page). */
-export async function blockPostImage(no: number): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function blockPostImage(no: number): Promise<Simple> {
   const admin = await requireAdmin();
   if (!admin) return { ok: false, error: "Only admins can block images." };
-  if (!Number.isSafeInteger(no) || no <= 0) return { ok: false, error: "Invalid post number." };
+  if (!validNo(no)) return { ok: false, error: "Invalid post number." };
   const post = await findPost(no);
   if (!post) return { ok: false, error: "That post doesn't exist." };
   if (!(await addToBlocklist(post, admin.id))) return { ok: false, error: "That post has no image." };
@@ -112,10 +102,10 @@ export async function blockPostImage(no: number): Promise<{ ok: true } | { ok: f
 }
 
 /** Remove an entry from the image blocklist. */
-export async function unblockImage(id: number): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function unblockImage(id: number): Promise<Simple> {
   const admin = await requireAdmin();
   if (!admin) return { ok: false, error: "Only admins can unblock images." };
-  if (!Number.isSafeInteger(id) || id <= 0) return { ok: false, error: "Invalid entry." };
+  if (!validNo(id)) return { ok: false, error: "Invalid entry." };
   const db = await getDb();
   await db.delete(bannedImages).where(eq(bannedImages.id, id));
   revalidatePath("/admin");
@@ -125,30 +115,13 @@ export async function unblockImage(id: number): Promise<{ ok: true } | { ok: fal
 export async function restorePost(no: number): Promise<ModResult> {
   const admin = await requireAdmin();
   if (!admin) return { ok: false, error: "Only admins can restore posts." };
-  if (!Number.isSafeInteger(no) || no <= 0) return { ok: false, error: "Invalid post number." };
+  if (!validNo(no)) return { ok: false, error: "Invalid post number." };
 
   const post = await findPost(no);
   if (!post) return { ok: false, error: "That post doesn't exist." };
-  if (!post.deletedAt) return { ok: true, wasOp: post.isOp, boardSlug: post.boardSlug };
+  if (post.deletedAt) await undelete(post);
+  await markReviewed(post.id, admin.id);
 
-  const db = await getDb();
-  await db.transaction(async (tx) => {
-    const changed = await tx
-      .update(posts)
-      .set({ deletedAt: null, deletedBy: null })
-      .where(and(eq(posts.id, no), isNotNull(posts.deletedAt)))
-      .returning({ id: posts.id });
-    if (changed.length > 0 && !post.isOp) {
-      await tx
-        .update(threads)
-        .set({
-          replyCount: sql`${threads.replyCount} + 1`,
-          imageCount: sql`${threads.imageCount} + ${post.hasImage ? 1 : 0}`,
-        })
-        .where(eq(threads.id, post.threadId));
-    }
-  });
-
-  refresh(post.boardSlug);
+  refreshBoard(post.boardSlug);
   return { ok: true, wasOp: post.isOp, boardSlug: post.boardSlug };
 }

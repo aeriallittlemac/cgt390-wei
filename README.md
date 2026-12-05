@@ -18,6 +18,12 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
 - ✅ **Image blocklist:** when deleting a post with an image, admins can block it. Exact,
   resized/re-saved, and mirrored copies are rejected at upload (sha256 + dHash);
   managed under Blocked images on `/admin`.
+- ✅ **AI screening + reports:** anyone can upload. Each image is screened by Claude
+  *before* it's stored: clear violations are rejected (and logged), unsure ones are kept
+  privately and hidden until an admin approves them. Text is screened right after posting.
+  Anyone can report a post; an "illegal content" report, or 3 reports, hides its image.
+  Everything flagged lands in the Review queue on `/admin`. Without an
+  `ANTHROPIC_API_KEY`, every image waits for admin approval.
 - ⬜ M3 archive search · ⬜ M4 animation/art pass · ⬜ M5 usability test
 
 ## Local development
@@ -43,18 +49,27 @@ npm run dev              # http://localhost:3000
 1. Import the repo into Vercel.
 2. Storage tab → Create Database → Neon, connected to the project. This sets
    `DATABASE_URL`; the app creates its tables on first request (no manual SQL).
-3. Optional env vars: `ADMIN_USERNAMES` (comma-separated admin usernames),
-   `POSTER_HASH_SALT` / `TRIPCODE_SALT` (otherwise derived from the DB URL),
-   `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` to enable image uploads
-   (Supabase `board-attachments` bucket; without them, text-only posting).
-4. Redeploy after changing env vars.
+3. Storage tab → Create → **Blob**, connected to the project. This sets
+   `BLOB_READ_WRITE_TOKEN` and turns on image uploads (without it, text-only posting).
+4. Env vars:
+   - `ADMIN_USERNAMES`: comma-separated admin usernames.
+   - `ANTHROPIC_API_KEY`: turns on AI screening. Set a monthly spend limit in the Claude
+     Console. `MODERATION_MODEL` overrides the model (default `claude-opus-5-5`;
+     `claude-haiku-5-5` is cheaper).
+   - `POSTER_HASH_SALT` / `TRIPCODE_SALT`: optional, otherwise derived from the DB URL.
+   - `CSAM_HASH_MATCHING`: set once uploads are checked against a known-CSAM hash
+     database (PhotoDNA, Cloudflare CSAM Scanning Tool). Until then `/admin` shows a warning.
+5. Redeploy after changing env vars.
 
 ## Project layout
 
 ```
 src/app/                    / (boards), /board/[slug] (catalog), /board/[slug]/thread/[no]
 src/app/board/actions.ts    createThread / createReply server actions
-src/app/board/mod-actions.ts  admin deletePost / restorePost
+src/app/board/mod-actions.ts  admin delete / restore / approve / block image
+src/app/board/report-actions.ts  reportPost
+src/lib/moderation/         Claude screening (screen.ts), policy (rules.ts), post state
+src/app/admin/held/[file]   admin-only access to images held for review
 src/app/account/actions.ts  signUp / signIn / signOut; pages /login /signup /me /admin
 src/lib/auth/               password hashing (scrypt), database sessions, admin check
 src/app/p/[no]              permalink → thread#post
