@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/account/AuthForm";
 import { getViewer, safeNext } from "@/lib/auth/session";
+import { GameScene } from "@/components/game/Dialogue";
+import { randomCharacter } from "@/components/game/characters";
 
 export const metadata = { title: "Create account" };
 
@@ -11,15 +13,15 @@ export default async function SignupPage({ searchParams }: Props) {
   if (await getViewer()) redirect(next);
 
   return (
-    <div className="mx-auto max-w-sm space-y-5 py-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Create account</h1>
-        <p className="text-sm text-muted">
-          No email needed. Your username is never shown on posts. Keep your password
-          somewhere safe: there&apos;s no reset yet.
-        </p>
+    <div className="mx-auto grid max-w-4xl items-center gap-8 py-6 md:grid-cols-[1fr_20rem]">
+      <GameScene room="lab" c={randomCharacter()}>
+        No email needed. Your username is never shown on posts. Keep your password somewhere
+        safe: there&apos;s no reset yet.
+      </GameScene>
+      <div className="space-y-4">
+        <h1 className="font-pixel text-2xl uppercase">Create account</h1>
+        <AuthForm mode="signup" next={next} />
       </div>
-      <AuthForm mode="signup" next={next} />
     </div>
   );
 }

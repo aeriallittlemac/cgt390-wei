@@ -24,7 +24,11 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
   Anyone can report a post; an "illegal content" report, or 3 reports, hides its image.
   Everything flagged lands in the Review queue on `/admin`. Without an
   `ANTHROPIC_API_KEY`, every image waits for admin approval.
-- ⬜ M3 archive search · ⬜ M4 animation/art pass · ⬜ M5 usability test
+- ✅ **Game look:** styled after the game's main menu. Title art header, boards as the
+  menu's tilted playing cards, the white swoosh page transition, room art panning behind
+  board titles, and character portraits (`public/game/`, copied from the game's sprites)
+  in the margins, empty states, and sign-in pages. Joystix font from the game's datafiles.
+- ⬜ M3 archive search · ⬜ M5 usability test
 
 ## Local development
 

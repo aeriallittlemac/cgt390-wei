@@ -3,6 +3,7 @@ import Link from "next/link";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { getViewer } from "@/lib/auth/session";
 import { signOut } from "@/app/account/actions";
+import { Cameos } from "@/components/game/Cameos";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,35 +30,38 @@ export default async function RootLayout({
     <html lang="en">
       <body>
         <div className="flex min-h-screen flex-col">
-          <header className="sticky top-0 z-30 border-b border-line bg-bg/85 backdrop-blur">
-            <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-              <Link href="/" className="font-bold tracking-tight">
-                I Wanna Be <span className="text-accent">Board</span>
+          <header className="sticky top-0 z-30 border-b-[3px] border-panel-edge bg-panel/95 text-white backdrop-blur">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2">
+              <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="I Wanna Be Board home">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/game/logo.png" alt="" width={72} height={40} className="h-10 w-auto" />
+                <span className="font-pixel hidden text-sm uppercase text-white/90 sm:inline">Board</span>
               </Link>
-              <nav className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm text-muted">
-                <Link href="/" className="hover:text-text">Boards</Link>
-                <span className="cursor-not-allowed text-faint" title="Milestone 3">
+              <nav className="font-pixel flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[11px] uppercase text-white/70">
+                <Link href="/" className="hover:text-white">Boards</Link>
+                <span className="cursor-not-allowed text-white/35" title="Coming later">
                   Archive
                 </span>
                 {viewer ? (
                   <>
-                    <Link href="/me" className="hover:text-text">My posts</Link>
+                    <Link href="/me" className="hover:text-white">My posts</Link>
                     {viewer.isAdmin && (
-                      <Link href="/admin" className="font-medium text-danger hover:brightness-125">
+                      <Link href="/admin" className="text-danger hover:brightness-125">
                         Admin
                       </Link>
                     )}
                     <form action={signOut} className="flex items-center gap-2">
-                      <span className="text-faint">{viewer.username}</span>
-                      <button type="submit" className="hover:text-text">Sign out</button>
+                      <span className="normal-case text-white/40">{viewer.username}</span>
+                      <button type="submit" className="uppercase hover:text-white">Sign out</button>
                     </form>
                   </>
                 ) : (
-                  <Link href="/login" className="hover:text-text">Sign in</Link>
+                  <Link href="/login" className="hover:text-white">Sign in</Link>
                 )}
               </nav>
             </div>
           </header>
+          <Cameos />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
           <footer className="border-t border-line py-5 text-center text-xs text-faint">
             No account needed. Posts are public and archived; signing in only lets you find your own.

@@ -5,39 +5,53 @@
  * per-board palette in boards.theme) changes the look without touching markup.
  * --accent / --accent-alt are overridden per board via inline style.
  */
+/* Palette from the I Wanna Be title art and main menu: navy through light blue,
+   the menu's near-black panels with a #396DBD edge, and off-white cards. */
 :root {
-  --bg: #0d0c12;
-  --surface: #16141d;
-  --surface-2: #1e1b27;
-  --line: #2b2737;
-  --text: #ebe7f2;
-  --muted: #9a93a8;
-  --faint: #6b6578;
-  --accent: #e8b04a;
-  --accent-alt: #6fc3df;
+  --bg: #0b1122;
+  --surface: #131b31;
+  --surface-2: #1a2440;
+  --line: #2a3760;
+  --text: #eef2fb;
+  --muted: #9eabc9;
+  --faint: #6a789e;
+  --accent: #6b9bea;
+  --accent-alt: #b9d3f7;
   --green: #8fcf6a;
   --danger: #f0736a;
   --dev: #7ee0c3;
   --highlight: color-mix(in oklab, var(--accent) 18%, transparent);
+  /* Game chrome: fixed in both color schemes, like the game's own menu. */
+  --panel: #181818;
+  --panel-edge: #396dbd;
+  --card: #dedade;
+  --card-ink: #000000;
+  --card-blue: #396dbd;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #f5f2ea;
-    --surface: #fffdf8;
-    --surface-2: #efe9dc;
-    --line: #ddd4c2;
-    --text: #221f2a;
-    --muted: #625b6e;
-    --faint: #8c8598;
-    --accent: #b87a12;
-    --accent-alt: #2a7fa0;
+    --bg: #e9eef8;
+    --surface: #ffffff;
+    --surface-2: #dfe6f4;
+    --line: #c3cee6;
+    --text: #141a2e;
+    --muted: #4c5878;
+    --faint: #7a86a6;
+    --accent: #2f5fae;
+    --accent-alt: #1d4a8c;
     --green: #3f7d22;
     --danger: #c0392b;
     --dev: #13866a;
     color-scheme: light;
   }
+}
+
+@font-face {
+  font-family: "Joystix";
+  src: url("/fonts/joystix.otf") format("opentype");
+  font-display: swap;
 }
 
 /* Per-board accents (set inline by boardTheme()). Re-derive --highlight here
@@ -68,7 +82,13 @@
   --color-green: var(--green);
   --color-danger: var(--danger);
   --color-dev: var(--dev);
+  --color-panel: var(--panel);
+  --color-panel-edge: var(--panel-edge);
+  --color-card: var(--card);
+  --color-card-ink: var(--card-ink);
+  --color-card-blue: var(--card-blue);
   --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --font-pixel: "Joystix", ui-monospace, monospace;
 }
 
 html {
@@ -80,6 +100,8 @@ body {
   color: var(--text);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  /* Tilted cards and sliding portraits never cause sideways scrolling (clip keeps sticky). */
+  overflow-x: clip;
 }
 
 a {
@@ -93,6 +115,104 @@ a {
   .btn-primary {
     @apply rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40;
   }
+}
+
+/* ---- Game look ------------------------------------------------------------ */
+
+/* Pixel art stays crisp when scaled. */
+.pixelated {
+  image-rendering: pixelated;
+}
+
+/* Joystix, as in the game's menus. Sized up a little: it's a small-cap face. */
+.font-pixel {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.02em;
+  font-weight: 400;
+}
+
+/* The game's text outline: 1px black in four directions. */
+.pixel-outline {
+  text-shadow: -2px 0 #000, 2px 0 #000, 0 -2px #000, 0 2px #000, 3px 3px 0 #000;
+}
+
+/* The menu's dark slanted panel with its blue edge along the slant. */
+.slant-panel {
+  background: linear-gradient(var(--panel), var(--panel)) padding-box;
+  clip-path: polygon(1.1rem 0, 100% 0, 100% 100%, 0 100%);
+  box-shadow: inset 0 -3px 0 var(--panel-edge);
+}
+
+/* Page change: the main menu's swoosh, a bright diagonal band sweeping right to
+   left, then the page flies in like the menu's cards (cubic ease-out). */
+@keyframes swoosh {
+  0% { transform: translateX(110vw) skewX(-24deg); opacity: 0; }
+  25% { opacity: 0.9; }
+  75% { opacity: 0.9; }
+  100% { transform: translateX(-40vw) skewX(-24deg); opacity: 0; }
+}
+.swoosh {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 16vw;
+  background: #fff;
+  pointer-events: none;
+  z-index: 60;
+  animation: swoosh 0.55s cubic-bezier(0.33, 1, 0.68, 1) forwards;
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateX(-2.5rem); }
+  to { opacity: 1; transform: none; }
+}
+.page-in {
+  animation: page-in 0.4s cubic-bezier(0.33, 1, 0.68, 1) 0.12s both;
+}
+
+/* Cards fly in from the left, staggered (--i), tilted like the menu's stack. */
+@keyframes card-in {
+  from { opacity: 0; transform: translateX(-60vw) rotate(-3deg); }
+  to { opacity: 1; transform: rotate(-3deg); }
+}
+.game-card {
+  transform: rotate(-3deg);
+  animation: card-in 0.32s cubic-bezier(0.33, 1, 0.68, 1) calc(0.2s + var(--i, 0) * 0.06s) both;
+  transition: translate 0.18s cubic-bezier(0.33, 1, 0.68, 1);
+}
+.game-card:hover,
+.game-card:focus-visible {
+  translate: 1.75rem 0;
+}
+
+/* A character portrait sliding in from the right edge. */
+@keyframes portrait-in {
+  from { opacity: 0; transform: translateX(110%); }
+  to { opacity: 1; transform: none; }
+}
+.portrait-in {
+  animation: portrait-in 0.55s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
+}
+@keyframes portrait-in-left {
+  from { opacity: 0; transform: translateX(-110%); }
+  to { opacity: 1; transform: none; }
+}
+.portrait-in-left {
+  animation: portrait-in-left 0.55s cubic-bezier(0.33, 1, 0.68, 1) 0.2s both;
+}
+
+/* The room art panning past behind the title, as on the main menu. */
+@keyframes pan {
+  from { background-position: 0 50%; }
+  to { background-position: 100% 50%; }
+}
+.room-pan {
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation: pan 40s linear infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swoosh { display: none; }
+  .page-in, .game-card, .portrait-in, .portrait-in-left, .room-pan { animation: none; }
 }
 
 /* Post anchor targets: don't hide under the sticky header. */

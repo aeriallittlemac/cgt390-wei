@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/account/AuthForm";
 import { getViewer, safeNext } from "@/lib/auth/session";
+import { GameScene } from "@/components/game/Dialogue";
+import { randomCharacter } from "@/components/game/characters";
 
 export const metadata = { title: "Sign in" };
 
@@ -11,15 +13,15 @@ export default async function LoginPage({ searchParams }: Props) {
   if (await getViewer()) redirect(next);
 
   return (
-    <div className="mx-auto max-w-sm space-y-5 py-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Sign in</h1>
-        <p className="text-sm text-muted">
-          Optional. You can post without an account. Signed in, your posts still show as
-          Anonymous (or your name/tripcode), but you can find them all under My posts.
-        </p>
+    <div className="mx-auto grid max-w-4xl items-center gap-8 py-6 md:grid-cols-[1fr_20rem]">
+      <GameScene room="classroom" c={randomCharacter()}>
+        Signing in is optional. You can post without an account. Signed in, your posts still
+        show as Anonymous (or your name/tripcode), but you can find them all under My posts.
+      </GameScene>
+      <div className="space-y-4">
+        <h1 className="font-pixel text-2xl uppercase">Sign in</h1>
+        <AuthForm mode="signin" next={next} />
       </div>
-      <AuthForm mode="signin" next={next} />
     </div>
   );
 }

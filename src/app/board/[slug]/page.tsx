@@ -6,6 +6,12 @@ import { boardTheme } from "@/lib/board/theme";
 import { CatalogCard } from "@/components/board/CatalogCard";
 import { NewThreadForm } from "@/components/board/NewThreadForm";
 import { TagFilter } from "@/components/board/TagFilter";
+import { RoomBanner } from "@/components/game/RoomBanner";
+import { Dialogue } from "@/components/game/Dialogue";
+import { randomCharacter, type RoomKey } from "@/components/game/characters";
+
+// Which of the game's halls pans behind each board's title.
+const BOARD_ROOM: Record<string, RoomKey> = { lore: "3f", fanart: "1f", speedrun: "1f" };
 
 export const dynamic = "force-dynamic";
 
@@ -41,16 +47,16 @@ export default async function CatalogPage({ params, searchParams }: Props) {
 
   return (
     <div {...boardTheme(board.theme)} className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <header>
+        <RoomBanner room={BOARD_ROOM[board.slug] ?? "1f"} c={randomCharacter()}>
           <p className="font-mono text-sm text-accent">/{board.slug}/</p>
-          <h1 className="text-3xl font-bold tracking-tight">{board.name}</h1>
-          <p className="mt-1 max-w-prose text-sm text-muted">{board.description}</p>
-        </div>
-        <p className="text-xs text-faint">
-          {threads.length} live thread{threads.length === 1 ? "" : "s"}
-          {tag && <> tagged <span className="text-text">{tag}</span></>} · sorted by last bump
-        </p>
+          <h1 className="font-pixel pixel-outline mt-1 text-2xl uppercase sm:text-4xl">{board.name}</h1>
+          <p className="mt-2 max-w-prose text-sm text-white/85">{board.description}</p>
+          <p className="mt-3 text-xs text-white/60">
+            {threads.length} live thread{threads.length === 1 ? "" : "s"}
+            {tag && <> tagged <span className="text-white">{tag}</span></>} · sorted by last bump
+          </p>
+        </RoomBanner>
       </header>
 
       <NewThreadForm board={board.slug} tags={board.allowedTags} defaultTag={tag ?? ""} />
@@ -58,16 +64,18 @@ export default async function CatalogPage({ params, searchParams }: Props) {
       <TagFilter board={board.slug} tags={board.allowedTags} counts={counts} total={all.length} active={tag} />
 
       {threads.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-line p-10 text-center text-muted">
-          {tag ? (
-            <>
-              No live threads tagged <b className="text-text">{tag}</b>.{" "}
-              <Link href={`/board/${board.slug}`} className="text-accent underline">Show all threads</Link>
-            </>
-          ) : (
-            "No threads yet. Start the first one."
-          )}
-        </p>
+        <div className="mx-auto max-w-xl py-6">
+          <Dialogue c={randomCharacter()}>
+            {tag ? (
+              <>
+                No live threads tagged <b>{tag}</b>.{" "}
+                <Link href={`/board/${board.slug}`} className="text-[#b9d3f7] underline">Show all threads</Link>
+              </>
+            ) : (
+              "No threads yet. Start the first one."
+            )}
+          </Dialogue>
+        </div>
       ) : (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-4">
           {threads.map((t) => (
