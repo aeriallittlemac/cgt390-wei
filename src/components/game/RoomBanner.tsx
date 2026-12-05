@@ -26,7 +26,7 @@ export function RoomBanner({
         style={{ backgroundImage: `url(${ROOMS[room].src})`, backgroundSize: "auto 100%" }}
       />
       <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/45 to-black/10" />
-      <Placed slot={slot} c={c} frame={frame} className="hidden sm:block" />
+      <Placed slot={slot} c={c} frame={frame} className="hidden sm:block" dodge={false} expressive />
       <div className="relative flex items-end p-5" style={{ minHeight: frame.h }}>
         <div className="min-w-0 max-w-xl text-white">{children}</div>
       </div>

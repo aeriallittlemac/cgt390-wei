@@ -6,7 +6,7 @@ export function CatalogCard({ board, thread: t }: { board: string; thread: Catal
   return (
     <Link
       href={`/board/${board}/thread/${t.opNo}`}
-      className="tbox group flex h-full flex-col overflow-hidden transition-transform hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none"
+      className="tbox expr-trigger group flex h-full flex-col overflow-hidden transition-transform hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none"
     >
       <div className="relative flex aspect-square items-center justify-center border-b-2 border-white/40 bg-surface-2">
         {t.thumbUrl ? (

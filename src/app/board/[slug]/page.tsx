@@ -47,9 +47,9 @@ export default async function CatalogPage({ params, searchParams }: Props) {
   const threads = tag ? all.filter((t) => t.tags.includes(tag)) : all;
 
   return (
-    <div {...boardTheme(board.theme)} className="space-y-6">
+    <div {...boardTheme(board.theme)} className="expr-scope space-y-6">
       <header>
-        <RoomBanner room={BOARD_ROOM[board.slug] ?? "1f"} c={randomCharacter()} slot={layout.banner}>
+        <RoomBanner room={BOARD_ROOM[board.slug] ?? "1f"} c={randomCharacter([], { withAlt: true })} slot={layout.banner}>
           <p className="font-mono text-sm text-accent">/{board.slug}/</p>
           <h1 className="font-pixel pixel-outline mt-1 text-2xl uppercase sm:text-4xl">{board.name}</h1>
           <p className="mt-2 max-w-prose text-sm text-white/85">{board.description}</p>

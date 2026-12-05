@@ -47,7 +47,7 @@ export function NewThreadForm({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="btn w-full py-3 text-sm"
+        className="btn expr-trigger w-full py-3 text-sm"
       >
         + Start a new thread
       </button>

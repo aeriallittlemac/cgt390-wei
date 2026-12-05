@@ -321,6 +321,27 @@ h1, h2, h3, .font-mono {
   animation: slide-from-left 0.7s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
 }
 
+/* A character's second expression, swapped in while a thread button in the same
+   .expr-scope is hovered or focused (board banner). The alt image overlays the default
+   one at the same anchor (bottom, and the character's side), with a little hop. */
+.expr-alt {
+  position: absolute;
+  bottom: 0;
+  visibility: hidden;
+}
+.expr-scope:has(.expr-trigger:hover, .expr-trigger:focus-visible) .expr-default {
+  visibility: hidden;
+}
+.expr-scope:has(.expr-trigger:hover, .expr-trigger:focus-visible) .expr-alt {
+  visibility: visible;
+  animation: expr-hop 0.22s ease-out;
+}
+@keyframes expr-hop {
+  0% { translate: 0 0; }
+  45% { translate: 0 -10px; }
+  100% { translate: 0 0; }
+}
+
 /* The trending thread: its frame pulses blue, like the menu's selected card. */
 @keyframes trending-glow {
   0%, 100% { box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35), 0 0 0 3px var(--panel-edge); }
@@ -343,7 +364,7 @@ h1, h2, h3, .font-mono {
 
 @media (prefers-reduced-motion: reduce) {
   .swoosh { display: none; }
-  .page-in, .game-card, .room-pan, .trending-glow, .slide-from-left, .slide-from-right { animation: none; }
+  .page-in, .game-card, .room-pan, .trending-glow, .expr-alt, .slide-from-left, .slide-from-right { animation: none; }
 }
 
 /* Post anchor targets: don't hide under the sticky header. */
