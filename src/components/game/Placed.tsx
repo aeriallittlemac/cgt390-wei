@@ -28,7 +28,8 @@ export function Placed({
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute ${anim} ${className}`}
+      data-dodge={slot.side}
+      className={`pointer-events-none absolute transition-[translate] duration-300 ease-out ${anim} ${className}`}
       style={{ [slot.side]: unit(slot.x, frame), bottom: unit(slot.y, frame) }}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
