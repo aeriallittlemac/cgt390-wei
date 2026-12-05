@@ -14,7 +14,7 @@ export function AuthForm({ mode, next }: { mode: "signin" | "signup"; next: stri
   const nextQs = next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
 
   return (
-    <form action={action} className="space-y-3 rounded-xl border border-line bg-surface p-5">
+    <form action={action} className="tbox space-y-3 p-5">
       <input type="hidden" name="next" value={next} />
       <label className="block space-y-1">
         <span className="text-xs font-medium text-muted">Username</span>

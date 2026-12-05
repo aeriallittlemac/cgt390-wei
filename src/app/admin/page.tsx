@@ -127,11 +127,11 @@ export default async function AdminPage() {
           </p>
         </div>
         {events.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
+          <p className="tbox p-6 text-center text-sm text-muted">
             None yet.
           </p>
         ) : (
-          <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface text-xs">
+          <ul className="tbox divide-y divide-line overflow-hidden text-xs">
             {events.map((e) => (
               <li key={e.id} className="flex flex-wrap gap-x-3 gap-y-1 p-3 text-faint">
                 <span className="font-mono text-accent">/{e.boardSlug ?? "?"}/</span>

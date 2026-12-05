@@ -34,15 +34,15 @@ export function TagFilter({
             scroll={false}
             aria-current={isActive ? "page" : undefined}
             className={[
-              "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+              "btn btn-sm",
               isActive
-                ? "border-accent bg-accent text-bg"
-                : "border-line text-muted hover:border-accent hover:text-text",
+                ? "!bg-panel-edge"
+                : "",
               n === 0 && !isActive ? "opacity-50" : "",
             ].join(" ")}
           >
             {label}
-            <span className={`ml-1.5 font-mono ${isActive ? "" : "text-faint"}`}>{n}</span>
+            <span className="ml-1 opacity-70">{n}</span>
           </Link>
         );
       })}

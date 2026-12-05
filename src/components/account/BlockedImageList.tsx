@@ -9,13 +9,13 @@ import { RelativeTime } from "@/components/board/RelativeTime";
 export function BlockedImageList({ images }: { images: BlockedImage[] }) {
   if (images.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+      <p className="tbox p-8 text-center text-sm text-muted">
         No blocked images. When you delete a post with an image, you&apos;ll be asked whether to block it.
       </p>
     );
   }
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <ul className="tbox divide-y divide-line overflow-hidden">
       {images.map((img) => (
         <Row key={img.id} img={img} />
       ))}
@@ -49,12 +49,12 @@ function Row({ img }: { img: BlockedImage }) {
           <button
             type="button"
             onClick={() => setShown(true)}
-            className="h-16 w-20 rounded border border-dashed border-line text-[11px] text-faint hover:text-text"
+            className="h-16 w-20 rounded border-2 border-dashed border-line text-xs text-faint hover:text-text"
           >
             Show
           </button>
         ) : (
-          <span className="text-[11px] text-faint">no preview</span>
+          <span className="text-xs text-faint">no preview</span>
         )}
       </div>
       <div className="min-w-0 flex-1 space-y-1 text-xs text-faint">
@@ -89,11 +89,11 @@ function Row({ img }: { img: BlockedImage }) {
           type="button"
           onClick={unblock}
           disabled={pending}
-          className="rounded border border-line px-2 py-1 text-xs font-medium text-muted hover:border-accent hover:text-text disabled:opacity-40"
+          className="btn btn-sm"
         >
           {pending ? "…" : "Unblock"}
         </button>
-        {error && <span className="text-[11px] text-danger">{error}</span>}
+        {error && <span className="text-xs text-danger">{error}</span>}
       </div>
     </li>
   );

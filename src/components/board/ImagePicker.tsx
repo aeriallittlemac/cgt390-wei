@@ -44,16 +44,16 @@ export function ImagePicker({
     <div className="flex items-center gap-3">
       {preview ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={preview} alt="" className="h-14 w-14 rounded-md border border-line object-cover" />
+        <img src={preview} alt="" className="h-14 w-14 rounded border-2 border-white object-cover" />
       ) : (
-        <div className="flex h-14 w-14 items-center justify-center rounded-md border border-dashed border-line text-[10px] text-faint">
+        <div className="flex h-14 w-14 items-center justify-center rounded border-2 border-dashed border-line text-xs text-faint">
           {required ? "required" : "image"}
         </div>
       )}
       <div className="min-w-0 flex-1 text-xs">
         <label
           htmlFor={id}
-          className="inline-block cursor-pointer rounded-md border border-line px-2.5 py-1 font-medium text-text hover:border-accent"
+          className="btn btn-sm cursor-pointer"
         >
           {file ? "Change image" : "Attach image"}
         </label>

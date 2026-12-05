@@ -5,12 +5,8 @@ import { frameOf, type Slot } from "./layout";
 /** The game's textbox: a dark box with a white frame and the speaker's name tag. */
 export function TextBox({ name, children, className = "" }: { name?: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={`relative rounded-md border-[3px] border-white bg-black/85 px-4 pb-3 pt-4 text-sm leading-relaxed text-white shadow-[4px_5px_0_rgba(0,0,0,0.35)] ${className}`}>
-      {name && (
-        <span className="font-pixel absolute -top-3.5 left-3 rounded-sm border-2 border-white bg-panel-edge px-2 py-0.5 text-[11px] uppercase text-white">
-          {name}
-        </span>
-      )}
+    <div className={`tbox relative px-4 pb-3 pt-4 text-sm leading-relaxed ${className}`}>
+      {name && <span className="tbox-tag absolute -top-3.5 left-3">{name}</span>}
       {children}
     </div>
   );

@@ -117,7 +117,7 @@ export function LayoutEditor({ initial }: { initial: Layout }) {
           <select className="field" value={frameKey} onChange={(e) => pickFrame(e.target.value)}>
             {FRAMES.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
           </select>
-          <button type="button" className="rounded-md border border-line px-3 py-2 text-xs hover:border-accent" onClick={() => setReplay((n) => n + 1)}>
+          <button type="button" className="btn btn-sm" onClick={() => setReplay((n) => n + 1)}>
             ▶ Replay entrance
           </button>
           <span className="text-xs text-faint">{frame.w}×{frame.h}{frame.scaled ? ", shrinks with the screen" : ""} · zoom {Math.round(z * 100)}%</span>
@@ -174,7 +174,7 @@ export function LayoutEditor({ initial }: { initial: Layout }) {
             ))}
           </div>
         )}
-        <div className="space-y-3 rounded-lg border border-line bg-surface p-3">
+        <div className="space-y-3 tbox p-3">
           <b>{SLOT_LABELS[sel]}</b>
           <Row label="Show">
             <input type="checkbox" checked={s.show} onChange={(e) => setSlot(sel, { show: e.target.checked })} />
@@ -203,7 +203,7 @@ export function LayoutEditor({ initial }: { initial: Layout }) {
         </div>
 
         {frame.key === "screen" && (
-          <div className="space-y-2 rounded-lg border border-line bg-surface p-3">
+          <div className="space-y-2 tbox p-3">
             <Row label="Only on screens ≥ (px)">
               <Num value={layout.cameoMinWidth} onChange={(v) => setLayout((l) => cleanLayout({ ...l, cameoMinWidth: v }))} />
             </Row>
@@ -224,7 +224,7 @@ export function LayoutEditor({ initial }: { initial: Layout }) {
           <button type="button" className="btn-primary" disabled={!dirty || pending} onClick={save}>
             {pending ? "Saving…" : "Save"}
           </button>
-          <button type="button" className="rounded-md border border-line px-3 py-2 text-xs disabled:opacity-40" disabled={!dirty} onClick={() => setLayout(saved)}>
+          <button type="button" className="btn btn-sm" disabled={!dirty} onClick={() => setLayout(saved)}>
             Undo changes
           </button>
           {dirty && <span className="text-xs text-accent">Unsaved changes</span>}
@@ -273,9 +273,12 @@ function Backdrop({ frame }: { frame: Frame }) {
       return (
         <div className="absolute inset-0 bg-[#0b1122]">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="absolute h-[124px] w-[680px] rotate-[-3deg] rounded-xl border-[3px] border-black bg-card/80"
-              style={{ left: i * 20, top: 16 + i * 140 }} />
+            <div key={i} className="absolute h-[96px] w-[500px] rotate-[-3deg] rounded-xl border-[3px] border-black bg-card/80"
+              style={{ left: i * 17, top: 70 + i * 112 }} />
           ))}
+          <div className={ghost} style={{ left: 557, top: 24, width: 340, height: 360 }}>Trending thread</div>
+          <div className="pointer-events-none absolute inset-y-0 border-l-2 border-dashed border-white/20" style={{ left: 897 }} />
+          <span className="absolute bottom-2 text-xs text-white/40" style={{ left: 905 }}>character column (wide screens)</span>
         </div>
       );
     case "banner":

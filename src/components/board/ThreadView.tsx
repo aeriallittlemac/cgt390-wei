@@ -189,7 +189,7 @@ export function ThreadView({
           </>
         )}
 
-        <div className="flex items-center gap-3 border-y border-line py-2 font-mono text-xs text-muted">
+        <div className="tbox-thin flex items-center gap-3 px-3 py-2 font-mono text-xs text-muted">
           <span>{replyCount} replies</span>
           <span>{imageCount} images</span>
           {bumpLimitReached && <span className="text-danger">bump limit reached</span>}
@@ -208,7 +208,7 @@ export function ThreadView({
         </ol>
 
         {closed ? (
-          <p className="rounded-lg border border-dashed border-line p-4 text-center text-sm text-muted">
+          <p className="tbox p-4 text-center text-sm text-muted">
             This thread is {closedReason}. You can read it, but not reply.
           </p>
         ) : (

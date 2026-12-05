@@ -28,7 +28,7 @@ export function Cameos({ layout }: { layout: Layout }) {
   if (!pair || pathname === "/" || pathname.startsWith("/admin")) return null;
   const [left, right] = pair;
   return (
-    <div key={pathname} aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+    <div key={pathname} aria-hidden className="pointer-events-none fixed inset-0 z-40 overflow-hidden">
       <style>{`.cameos-gate{display:none}@media (min-width:${layout.cameoMinWidth}px){.cameos-gate{display:block}}`}</style>
       <div className="cameos-gate">
         <Placed slot={layout.cameoLeft} c={left} frame={SCREEN} />

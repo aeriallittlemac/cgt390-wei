@@ -5,7 +5,11 @@ import { getViewer } from "@/lib/auth/session";
 import { signOut } from "@/app/account/actions";
 import { Cameos } from "@/components/game/Cameos";
 import { getLayout } from "@/lib/site/layout";
+import { Pixelify_Sans } from "next/font/google";
 import "./globals.css";
+
+// Body text: a legible pixel font (self-hosted by next/font at build time).
+const pixelify = Pixelify_Sans({ subsets: ["latin"], variable: "--font-body", display: "swap" });
 
 export const metadata: Metadata = {
   title: {
@@ -28,7 +32,7 @@ export default async function RootLayout({
   const [viewer, layout] = await Promise.all([getViewer(), getLayout()]);
 
   return (
-    <html lang="en">
+    <html lang="en" className={pixelify.variable}>
       <body>
         <div className="flex min-h-screen flex-col">
           <header className="sticky top-0 z-30 border-b-[3px] border-panel-edge bg-panel/95 text-white backdrop-blur">
@@ -38,7 +42,7 @@ export default async function RootLayout({
                 <img src="/game/logo.png" alt="" width={72} height={40} className="h-10 w-auto" />
                 <span className="font-pixel hidden text-sm uppercase text-white/90 sm:inline">Board</span>
               </Link>
-              <nav className="font-pixel flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-[11px] uppercase text-white/70">
+              <nav className="font-pixel flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs uppercase text-white/70">
                 <Link href="/" className="hover:text-white">Boards</Link>
                 <span className="cursor-not-allowed text-white/35" title="Coming later">
                   Archive

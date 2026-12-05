@@ -8,10 +8,10 @@ type Row = ListedPost & { deletedBy?: string | null };
 /** Post rows for My posts and the admin page. `mod` adds delete/restore buttons. */
 export function PostList({ posts, mod, empty }: { posts: Row[]; mod?: boolean; empty: string }) {
   if (posts.length === 0) {
-    return <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">{empty}</p>;
+    return <p className="tbox p-8 text-center text-sm text-muted">{empty}</p>;
   }
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <ul className="tbox divide-y divide-line overflow-hidden">
       {posts.map((p) => {
         const removed = Boolean(p.deletedAt) || p.threadGone;
         const href = `/board/${p.boardSlug}/thread/${p.opNo}#p${p.no}`;

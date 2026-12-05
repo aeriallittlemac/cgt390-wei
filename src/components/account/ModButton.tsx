@@ -46,9 +46,9 @@ export function ModButton({
   }
 
   const neutral =
-    "rounded border border-line px-2 py-1 text-xs font-medium text-muted hover:border-accent hover:text-text disabled:opacity-40";
+    "btn btn-sm";
   const danger =
-    "rounded border border-danger/40 px-2 py-1 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-40";
+    "btn-danger btn-sm";
 
   return (
     <div className="flex shrink-0 flex-col items-end gap-1">
@@ -62,8 +62,8 @@ export function ModButton({
           {pending ? "…" : deleted ? "Restore" : isOp ? "Delete thread" : "Delete"}
         </button>
       </div>
-      {hasImage && imageBlocked && <span className="text-[11px] text-faint">image blocked</span>}
-      {error && <span className="text-[11px] text-danger">{error}</span>}
+      {hasImage && imageBlocked && <span className="text-xs text-faint">image blocked</span>}
+      {error && <span className="text-xs text-danger">{error}</span>}
     </div>
   );
 }

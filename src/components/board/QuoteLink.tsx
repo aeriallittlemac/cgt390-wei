@@ -96,7 +96,7 @@ function PreviewPopover({ x, y, post }: Preview) {
     <div
       role="tooltip"
       style={style}
-      className="pointer-events-none fixed z-50 rounded-lg border border-line bg-surface shadow-2xl shadow-black/40"
+      className="tbox pointer-events-none fixed z-[35]"
     >
       {post === "loading" ? (
         <p className="p-3 text-xs text-muted">Loading…</p>

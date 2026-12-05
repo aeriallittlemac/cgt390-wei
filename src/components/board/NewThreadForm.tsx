@@ -47,7 +47,7 @@ export function NewThreadForm({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full rounded-xl border border-dashed border-line py-3 text-sm font-medium text-muted hover:border-accent hover:text-text"
+        className="btn w-full py-3 text-sm"
       >
         + Start a new thread
       </button>
@@ -84,11 +84,11 @@ export function NewThreadForm({
           setFile(f);
         }
       }}
-      className="space-y-3 rounded-xl border border-line bg-surface p-4"
+      className="tbox space-y-3 p-4"
     >
       <div className="flex items-center justify-between">
-        <h2 className="font-semibold">New thread</h2>
-        <button type="button" onClick={() => setOpen(false)} className="text-xs text-muted hover:text-text">
+        <h2 className="tbox-tag">New thread</h2>
+        <button type="button" onClick={() => setOpen(false)} className="btn btn-sm">
           Close
         </button>
       </div>

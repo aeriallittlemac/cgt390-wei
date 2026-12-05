@@ -6,9 +6,9 @@ export function CatalogCard({ board, thread: t }: { board: string; thread: Catal
   return (
     <Link
       href={`/board/${board}/thread/${t.opNo}`}
-      className="group flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface transition-colors hover:border-accent focus-visible:border-accent focus-visible:outline-none"
+      className="tbox group flex h-full flex-col overflow-hidden transition-transform hover:-translate-y-1 focus-visible:-translate-y-1 focus-visible:outline-none"
     >
-      <div className="relative flex aspect-square items-center justify-center bg-surface-2">
+      <div className="relative flex aspect-square items-center justify-center border-b-2 border-white/40 bg-surface-2">
         {t.thumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -42,12 +42,12 @@ export function CatalogCard({ board, thread: t }: { board: string; thread: Catal
           </span>
           <RelativeTime iso={t.lastBumpedAt} className="text-faint" />
         </div>
-        {t.subject && <h2 className="line-clamp-2 text-sm font-semibold">{t.subject}</h2>}
+        {t.subject && <h2 className="line-clamp-2 text-xs uppercase">{t.subject}</h2>}
         {t.thumbUrl && (
           <p className="line-clamp-4 whitespace-pre-line break-words text-xs text-muted">{t.opBody}</p>
         )}
         {t.opIsDev && (
-          <span className="mt-auto self-start rounded bg-dev/15 px-1.5 py-0.5 text-[10px] font-semibold text-dev">
+          <span className="font-pixel mt-auto self-start rounded bg-dev/20 px-1.5 py-0.5 text-[0.6rem] text-dev">
             DEV
           </span>
         )}
@@ -58,7 +58,7 @@ export function CatalogCard({ board, thread: t }: { board: string; thread: Catal
 
 function Flag({ children, className }: { children: React.ReactNode; className: string }) {
   return (
-    <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${className}`}>
+    <span className={`font-pixel rounded border border-black px-1.5 py-0.5 text-[0.55rem] uppercase ${className}`}>
       {children}
     </span>
   );

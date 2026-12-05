@@ -87,19 +87,26 @@
   --color-card: var(--card);
   --color-card-ink: var(--card-ink);
   --color-card-blue: var(--card-blue);
-  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  /* Pixel text everywhere: Pixelify Sans (legible, real lowercase) for reading, Joystix
+     (the game's menu font) for headings, buttons, labels and numbers. */
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Joystix", ui-monospace, monospace;
   --font-pixel: "Joystix", ui-monospace, monospace;
 }
 
 html {
   background: var(--bg);
+  /* Pixel fonts need a little more size than system text to stay readable. */
+  font-size: 17px;
 }
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
   /* Tilted cards and sliding portraits never cause sideways scrolling (clip keeps sticky). */
   overflow-x: clip;
 }
@@ -108,13 +115,128 @@ a {
   color: inherit;
 }
 
+h1, h2, h3, .font-mono {
+  font-family: var(--font-pixel);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+/* ---- The game's black textbox, for every panel, button and field ----------------
+   Black, a white frame, a hard drop shadow; same in light and dark mode. Inside it the
+   colour tokens switch to light-on-black, with the board's accent if there is one.
+   In the components layer, so Tailwind utilities on the same element still win. */
 @layer components {
-  .field {
-    @apply rounded-md border border-line bg-bg px-3 py-2 text-sm text-text placeholder:text-faint focus:border-accent focus:outline-none;
-  }
-  .btn-primary {
-    @apply rounded-md bg-accent px-4 py-2 text-sm font-semibold text-bg hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40;
-  }
+.tbox,
+.tbox-thin,
+.btn,
+.field {
+  --text: #ffffff;
+  --muted: #c9d3ea;
+  --faint: #93a0c2;
+  --line: rgba(255, 255, 255, 0.3);
+  --surface: #000000;
+  --surface-2: #161c30;
+  --accent: var(--board-accent, #8fb4f0);
+  --accent-alt: var(--board-accent-alt, #b9d3f7);
+  --danger: #ff8a80;
+  --highlight: color-mix(in oklab, var(--accent) 22%, black);
+  color: var(--text);
+}
+.tbox {
+  background: rgba(0, 0, 0, 0.9);
+  border: 3px solid #fff;
+  border-radius: 6px;
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35);
+}
+.tbox-thin {
+  background: rgba(0, 0, 0, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  border-radius: 5px;
+  box-shadow: 3px 4px 0 rgba(0, 0, 0, 0.3);
+}
+/* The textbox's name tag, sitting on the top edge. */
+.tbox-tag {
+  font-family: var(--font-pixel);
+  font-size: 0.7rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--panel-edge);
+  border: 2px solid #fff;
+  border-radius: 3px;
+  padding: 0.15rem 0.45rem;
+}
+
+.btn,
+.btn-primary,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-family: var(--font-pixel);
+  font-size: 0.72rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: #000;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  padding: 0.5rem 0.85rem;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  transition: background-color 0.1s, transform 0.1s;
+}
+.btn:hover:not(:disabled),
+.btn-danger:hover:not(:disabled) {
+  background: #1d2a4d;
+}
+.btn-primary {
+  background: var(--panel-edge);
+}
+.btn-primary:hover:not(:disabled) {
+  background: #4a82d6;
+}
+.btn-danger {
+  color: #ff8a80;
+  border-color: #ff8a80;
+}
+.btn:active:not(:disabled),
+.btn-primary:active:not(:disabled),
+.btn-danger:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+}
+.btn:disabled,
+.btn-primary:disabled,
+.btn-danger:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+/* Small buttons inside post headers. */
+.btn-sm {
+  font-size: 0.6rem;
+  padding: 0.25rem 0.45rem;
+  border-width: 2px;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.field {
+  background: #000;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  border-radius: 4px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.9rem;
+}
+.field::placeholder {
+  color: #7f8bab;
+}
+.field:focus {
+  border-color: #fff;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--panel-edge);
+}
 }
 
 /* ---- Game look ------------------------------------------------------------ */
@@ -199,6 +321,15 @@ a {
   animation: slide-from-left 0.7s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
 }
 
+/* The trending thread: its frame pulses blue, like the menu's selected card. */
+@keyframes trending-glow {
+  0%, 100% { box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35), 0 0 0 3px var(--panel-edge); }
+  50% { box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35), 0 0 0 6px #8fb4f0, 0 0 24px 6px rgba(107, 155, 234, 0.45); }
+}
+.trending-glow {
+  animation: trending-glow 1.6s ease-in-out infinite;
+}
+
 /* The room art panning past behind the title, as on the main menu. */
 @keyframes pan {
   from { background-position: 0 50%; }
@@ -212,7 +343,7 @@ a {
 
 @media (prefers-reduced-motion: reduce) {
   .swoosh { display: none; }
-  .page-in, .game-card, .room-pan, .slide-from-left, .slide-from-right { animation: none; }
+  .page-in, .game-card, .room-pan, .trending-glow, .slide-from-left, .slide-from-right { animation: none; }
 }
 
 /* Post anchor targets: don't hide under the sticky header. */

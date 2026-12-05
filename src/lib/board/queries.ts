@@ -86,6 +86,46 @@ export async function getCatalog(boardId: string) {
   }));
 }
 
+export type TrendingThread = NonNullable<Awaited<ReturnType<typeof getTrendingThread>>>;
+
+/**
+ * The site's hottest live thread: most posts in the last 24 hours (ties: latest bump).
+ * With no activity that day it's just the most recently bumped thread (`recent` = 0).
+ */
+export async function getTrendingThread() {
+  const db = await getDb();
+  const recent = sql<number>`(select count(*)::int from posts r where r.thread_id = "threads"."id"
+    and r.deleted_at is null and r.created_at > now() - interval '24 hours')`;
+  const [row] = await db
+    .select({
+      boardSlug: boards.slug,
+      boardName: boards.name,
+      subject: threads.subject,
+      tags: threads.tags,
+      replyCount: threads.replyCount,
+      imageCount: threads.imageCount,
+      lastBumpedAt: threads.lastBumpedAt,
+      recent,
+      opNo: posts.id,
+      opBody: posts.body,
+      thumbUrl: posts.attachmentThumbUrl,
+      imageStatus: posts.imageStatus,
+    })
+    .from(threads)
+    .innerJoin(boards, eq(boards.id, threads.boardId))
+    .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true), isNull(posts.deletedAt)))
+    .where(eq(threads.isArchived, false))
+    .orderBy(desc(recent), desc(threads.lastBumpedAt))
+    .limit(1);
+  if (!row) return null;
+  const { imageStatus, ...r } = row;
+  return {
+    ...r,
+    thumbUrl: imageStatus === "held" ? null : r.thumbUrl,
+    lastBumpedAt: r.lastBumpedAt.toISOString(),
+  };
+}
+
 /** Locate any post by its public number (for /p/[no] and hover previews). */
 export async function getPostLocation(no: number) {
   const db = await getDb();

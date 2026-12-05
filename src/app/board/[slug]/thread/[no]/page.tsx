@@ -47,13 +47,13 @@ export default async function ThreadPage({ params }: Props) {
   return (
     <div {...boardTheme(board.theme)} className="space-y-4">
       <nav className="flex items-center gap-2 text-sm text-muted">
-        <Link href={`/board/${board.slug}`} className="hover:text-accent">
+        <Link href={`/board/${board.slug}`} className="btn btn-sm">
           ← /{board.slug}/ catalog
         </Link>
       </nav>
 
       <header className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-xl uppercase sm:text-2xl">
           {thread.subject || <span className="text-muted">Thread No.{opNo}</span>}
         </h1>
         <div className="flex items-center gap-2 text-xs text-faint">
@@ -62,7 +62,7 @@ export default async function ThreadPage({ params }: Props) {
               key={t}
               href={`/board/${board.slug}?tag=${encodeURIComponent(t)}`}
               title={`More threads tagged ${t}`}
-              className="rounded-full border border-line px-2 py-0.5 text-muted hover:border-accent hover:text-text"
+              className="btn btn-sm"
             >
               {t}
             </Link>

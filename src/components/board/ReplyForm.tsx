@@ -63,17 +63,17 @@ export function ReplyForm({
         }
       }}
       className={[
-        "space-y-2 rounded-lg border bg-surface p-3",
-        anchoredTo ? "ml-4 border-accent sm:ml-8" : "border-line",
+        "tbox space-y-2 p-3",
+        anchoredTo ? "ml-4 sm:ml-8" : "",
       ].join(" ")}
       aria-label={anchoredTo ? `Reply to post ${anchoredTo}` : "Reply to thread"}
     >
       <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-muted">
+        <span className="tbox-tag">
           {anchoredTo ? <>Replying to <span className="font-mono text-accent">&gt;&gt;{anchoredTo}</span></> : "Reply"}
         </span>
         {onClose && (
-          <button type="button" onClick={onClose} className="text-faint hover:text-text">
+          <button type="button" onClick={onClose} className="btn btn-sm">
             Move to bottom
           </button>
         )}
@@ -118,7 +118,7 @@ export function ReplyForm({
         <ImagePicker file={draft.file} onChange={(file) => onChange({ file })} />
         <div className="flex items-center gap-3">
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <span className="font-mono text-[11px] text-faint">
+          <span className="font-mono text-xs text-faint">
             {draft.body.length}/{LIMITS.body}
           </span>
           <button type="submit" disabled={!canSubmit} className="btn-primary">

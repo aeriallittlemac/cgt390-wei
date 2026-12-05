@@ -30,18 +30,19 @@ export function PostCard({
     <article
       id={preview ? undefined : `p${post.no}`}
       className={[
-        "flow-root rounded-lg p-3",
-        variant === "reply" ? "border border-line bg-surface" : "",
-        variant === "op" ? "bg-transparent px-0" : "",
+        "flow-root",
+        variant === "reply" ? "tbox-thin p-3" : "",
+        variant === "op" ? "tbox p-4" : "",
+        variant === "preview" ? "p-3" : "",
         highlighted ? "post-highlight" : "",
       ].join(" ")}
     >
       <header className="mb-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs">
-        <span className="font-semibold text-accent-alt">{post.name}</span>
+        <span className="tbox-tag">{post.name}</span>
         {post.tripcode && <span className="font-mono text-faint">{post.tripcode}</span>}
         {post.isDev && (
           <span
-            className="rounded bg-dev/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-dev"
+            className="font-pixel rounded bg-dev/20 px-1.5 py-0.5 text-[0.65rem] text-dev"
             title="Verified developer tripcode"
           >
             ✓ {post.devLabel ?? "DEV"}
@@ -77,7 +78,7 @@ export function PostCard({
             onClick={() => ctx.moderate!.remove(post.no)}
             disabled={ctx.moderate.busy !== null}
             title={post.isOp ? "Delete this thread (admins only)" : "Delete this post (admins only)"}
-            className="ml-auto rounded border border-danger/40 px-1.5 py-0.5 text-[10px] font-semibold text-danger hover:bg-danger/10 disabled:opacity-40"
+            className="btn-danger btn-sm ml-auto"
           >
             {ctx.moderate.busy === post.no ? "Deleting…" : post.isOp ? "Delete thread" : "Delete"}
           </button>
@@ -86,7 +87,7 @@ export function PostCard({
 
       {post.imageHeld && (
         <div
-          className={`${preview ? "h-16 w-20" : "h-32 w-40"} float-left mb-1 mr-4 grid place-items-center rounded border border-dashed border-line p-2 text-center text-[11px] text-faint`}
+          className={`${preview ? "h-16 w-20" : "h-32 w-40"} float-left mb-1 mr-4 grid place-items-center rounded border-2 border-dashed border-line p-2 text-center text-xs text-faint`}
         >
           Image held for review
         </div>
@@ -94,7 +95,7 @@ export function PostCard({
 
       {post.image && (
         <figure className={expanded ? "mb-2" : "float-left mb-1 mr-4"}>
-          <figcaption className="mb-1 max-w-[250px] truncate text-[11px] text-faint">
+          <figcaption className="mb-1 max-w-[250px] truncate text-xs text-faint">
             <a href={post.image.url} target="_blank" rel="noreferrer" className="hover:text-text">
               {post.image.name}
             </a>{" "}

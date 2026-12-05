@@ -35,13 +35,13 @@ const VERDICT_LABEL: Record<string, string> = {
 export function ReviewQueue({ items }: { items: QueueItem[] }) {
   if (items.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-muted">
+      <p className="tbox p-8 text-center text-sm text-muted">
         Nothing waiting for review.
       </p>
     );
   }
   return (
-    <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    <ul className="tbox divide-y divide-line overflow-hidden">
       {items.map((item) => (
         <Row key={item.no} item={item} />
       ))}
@@ -89,7 +89,7 @@ function Row({ item: p }: { item: QueueItem }) {
             <button
               type="button"
               onClick={() => setShown(true)}
-              className="h-20 w-24 rounded border border-dashed border-line text-[11px] text-faint hover:text-text"
+              className="h-20 w-24 rounded border-2 border-dashed border-line text-xs text-faint hover:text-text"
             >
               Show image
               {p.imageStatus === "held" && <span className="block text-danger">held</span>}
@@ -110,7 +110,7 @@ function Row({ item: p }: { item: QueueItem }) {
           {p.flaggedAt && <>queued <RelativeTime iso={p.flaggedAt} /></>}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 text-[11px]">
+        <div className="flex flex-wrap gap-1.5 text-xs">
           {p.aiVerdict && VERDICT_LABEL[p.aiVerdict] && (
             <Tag danger={p.aiVerdict === "remove" || p.aiVerdict === "refused"}>
               {VERDICT_LABEL[p.aiVerdict]}
@@ -136,7 +136,7 @@ function Row({ item: p }: { item: QueueItem }) {
             onClick={() => act("approve")}
             disabled={pending}
             title="Fine as-is: show it (and its image) and close the reports"
-            className="rounded border border-line px-2 py-1 text-xs font-medium text-muted hover:border-accent hover:text-text disabled:opacity-40"
+            className="btn btn-sm"
           >
             Approve
           </button>
@@ -144,12 +144,12 @@ function Row({ item: p }: { item: QueueItem }) {
             type="button"
             onClick={() => act("delete")}
             disabled={pending}
-            className="rounded border border-danger/40 px-2 py-1 text-xs font-semibold text-danger hover:bg-danger/10 disabled:opacity-40"
+            className="btn-danger btn-sm"
           >
             {pending ? "…" : "Delete"}
           </button>
         </div>
-        {error && <span className="text-[11px] text-danger">{error}</span>}
+        {error && <span className="text-xs text-danger">{error}</span>}
       </div>
     </li>
   );
