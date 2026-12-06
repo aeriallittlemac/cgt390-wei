@@ -9,6 +9,7 @@ import { PostCard } from "./PostCard";
 import { ReplyForm, type ReplyDraft } from "./ReplyForm";
 import { ThreadContext, type ThreadCtx } from "./threadContext";
 import { addOwnPost, readOwnPosts, readSavedName, saveName } from "./ownPosts";
+import { track } from "@/lib/analytics";
 
 const POLL_MS = 15_000;
 const initial: PostState = { ok: false, nonce: 0 };
@@ -23,7 +24,9 @@ export function ThreadView({
   closedReason,
   bumpLimitReached,
   ownNos = [],
-  isAdmin = false,
+  canModerate = false,
+  canBlock = false,
+  tag = null,
 }: {
   board: string;
   opNo: number;
@@ -35,7 +38,12 @@ export function ThreadView({
   bumpLimitReached: boolean;
   /** Posts in this thread written by the signed-in account. */
   ownNos?: number[];
-  isAdmin?: boolean;
+  /** Admins and janitors: delete buttons on posts. */
+  canModerate?: boolean;
+  /** Admins: also offer to block a deleted post's image. */
+  canBlock?: boolean;
+  /** The thread's tag, for analytics. */
+  tag?: string | null;
 }) {
   const router = useRouter();
   const [localOwn, setOwn] = useState<Set<number>>(() => new Set());
@@ -50,6 +58,7 @@ export function ThreadView({
   const [draft, setDraft] = useState<ReplyDraft>({ name: "", body: "", sage: false, file: null });
   const [state, dispatch, pending] = useActionState(createReply, initial);
   const scrollTarget = useRef<number | null>(null);
+  const sentImage = useRef(false);
 
   const postsByNo = useMemo(() => new Map(posts.map((p) => [p.no, p])), [posts]);
   const backlinks = useMemo(() => buildBacklinks(posts), [posts]);
@@ -86,13 +95,21 @@ export function ThreadView({
   useEffect(() => {
     if (!state.ok || !state.postNo) return;
     setOwn(addOwnPost(state.postNo));
+    track("post_created", {
+      kind: "reply",
+      board,
+      thread: opNo,
+      tag: tag ?? "none",
+      post: state.postNo,
+      has_image: sentImage.current,
+    });
     setDraft((d) => ({ ...d, body: "", file: null, sage: false }));
     setAnchor(null);
     setHighlight(state.postNo);
     scrollTarget.current = state.postNo;
     history.replaceState(null, "", `#p${state.postNo}`);
     router.refresh();
-  }, [state, router]);
+  }, [state, router, board, opNo, tag]);
 
   const jumpTo = useCallback((no: number) => {
     setHighlight(no);
@@ -120,11 +137,12 @@ export function ThreadView({
       const isOp = no === opNo;
       const ok = window.confirm(
         isOp
-          ? `Delete thread No.${no}? The whole thread disappears from the board. You can restore it from the Admin page.`
-          : `Delete post No.${no}? You can restore it from the Admin page.`,
+          ? `Delete thread No.${no}? The whole thread disappears from the board. You can restore it from the Moderation page.`
+          : `Delete post No.${no}? You can restore it from the Moderation page.`,
       );
       if (!ok) return;
       const blockImage =
+        canBlock &&
         Boolean(postsByNo.get(no)?.image) &&
         window.confirm(
           "Also block this image from being posted again?\n\nOK = block it (exact and near-identical copies)\nCancel = just delete the post",
@@ -142,10 +160,10 @@ export function ThreadView({
         setBusy(null);
       }
     },
-    [board, opNo, postsByNo, router],
+    [board, canBlock, opNo, postsByNo, router],
   );
 
-  const moderate = useMemo(() => (isAdmin ? { remove, busy } : undefined), [isAdmin, remove, busy]);
+  const moderate = useMemo(() => (canModerate ? { remove, busy } : undefined), [canModerate, remove, busy]);
 
   const ctx: ThreadCtx = useMemo(
     () => ({ opNo, postsByNo, own, jumpTo, quote, moderate }),
@@ -161,6 +179,7 @@ export function ThreadView({
     fd.set("body", draft.body);
     if (draft.sage) fd.set("sage", "on");
     if (draft.file) fd.set("image", draft.file);
+    sentImage.current = Boolean(draft.file);
     startTransition(() => dispatch(fd));
   }
 
@@ -189,7 +208,7 @@ export function ThreadView({
           </>
         )}
 
-        <div className="tbox-thin flex items-center gap-3 px-3 py-2 font-mono text-xs text-muted">
+        <div className="tbox-thin flex flex-wrap items-center gap-x-3 gap-y-1 whitespace-nowrap px-3 py-2 font-mono text-xs text-muted">
           <span>{replyCount} replies</span>
           <span>{imageCount} images</span>
           {bumpLimitReached && <span className="text-danger">bump limit reached</span>}

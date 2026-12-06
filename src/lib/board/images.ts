@@ -99,6 +99,25 @@ export async function processImage(file: File): Promise<ProcessedImage> {
   };
 }
 
+/** Just the hashes, for searching by image (nothing is stored). */
+export async function fingerprintImage(file: File) {
+  if (file.size === 0) throw new ImageError("Empty file.");
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new ImageError(`Image is over ${MAX_UPLOAD_BYTES / 1024 / 1024} MB.`);
+  }
+  const input = Buffer.from(await file.arrayBuffer());
+  try {
+    await sharp(input, { limitInputPixels: MAX_DIMENSION * MAX_DIMENSION }).metadata();
+    return {
+      sha256: createHash("sha256").update(input).digest("hex"),
+      dhash: await dHash(input),
+      dhashMirror: await dHash(input, true),
+    };
+  } catch {
+    throw new ImageError("That file isn't a readable image.");
+  }
+}
+
 async function dHash(input: Buffer, mirror = false): Promise<string> {
   let img = sharp(input).rotate();
   if (mirror) img = img.flop();

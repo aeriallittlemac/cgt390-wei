@@ -30,7 +30,24 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
   in the margins, empty states, and sign-in pages. Joystix font from the game's datafiles.
   Admins place the characters at `/admin/layout` (drag on a preview, like the game's scene
   editor Stage view); saved in the `site_settings` table, live without a redeploy.
-- ⬜ M3 archive search · ⬜ M5 usability test
+- ✅ **M3 archive + search:** threads with no bump for 14 days move to the archive when
+  the catalog is opened (`/board/[slug]/archive`, read-only). `/search` does full-text
+  search over posts and thread titles (live and archived) with board, tag, and
+  live/archive filters, plus search by image (exact file, or resized/re-saved/mirrored
+  copies by dHash; the uploaded image isn't stored).
+- ✅ **Ask the archive (`/ask`):** questions are answered by Claude from the board's own
+  posts (full-text retrieval of the best-matching posts), with `>>No.` citations linked to
+  the posts. 5 questions per poster per 10 minutes, `CHAT_DAILY_LIMIT` per day site-wide;
+  off without `ANTHROPIC_API_KEY`. Questions aren't stored.
+- ✅ **Governance:** rules at `/rules` and on each board; janitors (`JANITOR_USERNAMES`)
+  work the review queue (approve, delete, restore) while the blocklist and layout editor
+  stay admin-only.
+- ✅ **Mobile:** checked at 390px wide (no sideways scrolling; Trending first on phones).
+- ✅ **Analytics events** (GA4, production only): `featured_click`, `board_click`,
+  `post_created` (board, thread, tag, kind, has_image), `search`, `image_search`,
+  `ask_archive`. Mark `featured_click` and `post_created` as key events in GA4 (Admin →
+  Events) so they show up under Key events.
+- ⬜ M5 usability test
 
 ## Local development
 
@@ -59,9 +76,11 @@ npm run dev              # http://localhost:3000
    `BLOB_READ_WRITE_TOKEN` and turns on image uploads (without it, text-only posting).
 4. Env vars:
    - `ADMIN_USERNAMES`: comma-separated admin usernames.
+   - `JANITOR_USERNAMES`: comma-separated janitor usernames (review queue only).
    - `ANTHROPIC_API_KEY`: turns on AI screening. Set a monthly spend limit in the Claude
      Console. `MODERATION_MODEL` overrides the model (default `claude-opus-5-5`;
-     `claude-haiku-5-5` is cheaper).
+     `claude-haiku-5-5` is cheaper). The same key turns on Ask the archive; `CHAT_MODEL`
+     overrides its model and `CHAT_DAILY_LIMIT` caps questions per day (default 500).
    - `POSTER_HASH_SALT` / `TRIPCODE_SALT`: optional, otherwise derived from the DB URL.
    - `CSAM_HASH_MATCHING`: set once uploads are checked against a known-CSAM hash
      database (PhotoDNA, Cloudflare CSAM Scanning Tool). Until then `/admin` shows a warning.

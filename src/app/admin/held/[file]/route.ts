@@ -5,7 +5,7 @@ import { readHeld } from "@/lib/board/storage";
 // and responses are never cached.
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const viewer = await getViewer();
-  if (!viewer?.isAdmin) return new Response("Not found", { status: 404 });
+  if (!viewer?.isMod) return new Response("Not found", { status: 404 });
 
   const held = await readHeld((await params).file);
   if (!held) return new Response("Not found", { status: 404 });

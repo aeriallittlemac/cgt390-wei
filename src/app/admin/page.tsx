@@ -15,46 +15,47 @@ import { BlockedImageList } from "@/components/account/BlockedImageList";
 import { ReviewQueue } from "@/components/account/ReviewQueue";
 import { RelativeTime } from "@/components/board/RelativeTime";
 
-export const metadata = { title: "Admin" };
+export const metadata = { title: "Moderation" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login?next=/admin");
 
-  if (!viewer.isAdmin) {
+  if (!viewer.isMod) {
     return (
       <div className="space-y-2">
-        <h1 className="text-xl font-bold">Admins only</h1>
+        <h1 className="text-xl font-bold">Moderators only</h1>
         <p className="max-w-prose text-sm text-muted">
-          You&apos;re signed in as <b className="text-text">{viewer.username}</b>, which isn&apos;t an
-          admin account. Admins are the usernames listed in the <code>ADMIN_USERNAMES</code>{" "}
-          setting.
+          You&apos;re signed in as <b className="text-text">{viewer.username}</b>, which isn&apos;t a
+          moderator account. Admins are listed in the <code>ADMIN_USERNAMES</code> setting and
+          janitors in <code>JANITOR_USERNAMES</code>.
         </p>
       </div>
     );
   }
+  const admin = viewer.isAdmin;
 
   const [queue, recent, deleted, blocked, events] = await Promise.all([
     getReviewQueue(),
     getRecentPosts(),
     getDeletedPosts(),
-    getBlockedImages(),
-    getModerationEvents(),
+    admin ? getBlockedImages() : [],
+    admin ? getModerationEvents() : [],
   ]);
 
   const warnings: React.ReactNode[] = [];
-  if (!uploadsAvailable()) {
+  if (admin && !uploadsAvailable()) {
     warnings.push(
       <>Image uploads are off: no storage. In Vercel, open Storage, create a <b>Blob</b> store, connect it to this project, and redeploy.</>,
     );
   }
-  if (!aiConfigured()) {
+  if (admin && !aiConfigured()) {
     warnings.push(
       <>AI screening is off (<code>ANTHROPIC_API_KEY</code> isn&apos;t set). Every uploaded image is held here until you approve it, and text isn&apos;t screened.</>,
     );
   }
-  if (!process.env.CSAM_HASH_MATCHING) {
+  if (admin && !process.env.CSAM_HASH_MATCHING) {
     warnings.push(
       <>Uploads aren&apos;t checked against databases of known child sexual abuse material (PhotoDNA or Cloudflare&apos;s CSAM Scanning Tool). AI screening and reports are not a substitute. Set <code>CSAM_HASH_MATCHING</code> once one is in place.</>,
     );
@@ -63,15 +64,21 @@ export default async function AdminPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Admin</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Moderation</h1>
+        <p className="text-xs text-faint">
+          Signed in as {viewer.username} · {admin ? "admin" : "janitor"}
+        </p>
         <p className="max-w-prose text-sm text-muted">
           Review flagged and reported posts first. Deleting a thread&apos;s first post removes the
-          whole thread. Deletes can be undone under Recently deleted.
+          whole thread. Deletes can be undone under Recently deleted. Judge posts by the{" "}
+          <Link href="/rules" className="text-accent underline">board rules</Link>.
         </p>
-        {aiConfigured() && <p className="text-xs text-faint">AI screening: {MODERATION_MODEL}</p>}
-        <p className="text-sm">
-          <Link href="/admin/layout" className="text-accent underline">Character layout editor</Link>
-        </p>
+        {admin && aiConfigured() && <p className="text-xs text-faint">AI screening: {MODERATION_MODEL}</p>}
+        {admin && (
+          <p className="text-sm">
+            <Link href="/admin/layout" className="text-accent underline">Character layout editor</Link>
+          </p>
+        )}
       </header>
 
       {warnings.length > 0 && (
@@ -94,19 +101,21 @@ export default async function AdminPage() {
             the post and its image and closes its reports; Delete removes it.
           </p>
         </div>
-        <ReviewQueue items={queue} />
+        <ReviewQueue items={queue} canBlock={admin} />
       </section>
 
       <section className="space-y-3">
         <h2 className="font-semibold">Recent posts</h2>
-        <PostList posts={recent} mod empty="No posts yet." />
+        <PostList posts={recent} mod canBlock={admin} empty="No posts yet." />
       </section>
 
       <section className="space-y-3">
         <h2 className="font-semibold">Recently deleted</h2>
-        <PostList posts={deleted} mod empty="Nothing has been deleted." />
+        <PostList posts={deleted} mod canBlock={admin} empty="Nothing has been deleted." />
       </section>
 
+      {admin && (
+      <>
       <section className="space-y-3">
         <div>
           <h2 className="font-semibold">Blocked images</h2>
@@ -144,6 +153,8 @@ export default async function AdminPage() {
           </ul>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

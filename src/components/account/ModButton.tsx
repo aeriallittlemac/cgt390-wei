@@ -13,12 +13,15 @@ export function ModButton({
   isOp,
   hasImage = false,
   imageBlocked = false,
+  canBlock = false,
 }: {
   no: number;
   deleted: boolean;
   isOp: boolean;
   hasImage?: boolean;
   imageBlocked?: boolean;
+  /** Admins only: the image blocklist. */
+  canBlock?: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -36,7 +39,7 @@ export function ModButton({
   function onDeleteOrRestore() {
     if (deleted) return run(() => restorePost(no));
     if (!window.confirm(isOp ? `Delete thread No.${no}?` : `Delete post No.${no}?`)) return;
-    const blockImage = hasImage && !imageBlocked && window.confirm(BLOCK_PROMPT);
+    const blockImage = canBlock && hasImage && !imageBlocked && window.confirm(BLOCK_PROMPT);
     run(() => deletePost(no, { blockImage }));
   }
 
@@ -53,7 +56,7 @@ export function ModButton({
   return (
     <div className="flex shrink-0 flex-col items-end gap-1">
       <div className="flex gap-1.5">
-        {deleted && hasImage && !imageBlocked && (
+        {canBlock && deleted && hasImage && !imageBlocked && (
           <button type="button" onClick={onBlock} disabled={pending} className={danger}>
             Block image
           </button>

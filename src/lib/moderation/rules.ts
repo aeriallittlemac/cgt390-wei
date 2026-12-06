@@ -42,6 +42,29 @@ export const BOARD_RULES: Record<string, string> = {
   speedrun: "Speedrunning: routes, strats, glitches, personal bests. Talking about glitches and exploits is on-topic.",
 };
 
+/**
+ * The rules as shown to people (/rules and each board). Keep in step with
+ * SYSTEM_PROMPT above, which is what the AI screener enforces.
+ */
+export const SITE_RULES: { rule: string; detail: string }[] = [
+  { rule: "Nothing sexual involving minors", detail: "Including characters who look like minors. Removed on sight." },
+  { rule: "No porn or explicit sexual content", detail: "Suggestive art and artistic nudity go to a moderator first." },
+  { rule: "No real-world gore or shock images", detail: "Pixel deaths, spikes and cartoon violence are fine. It's a hard platformer." },
+  { rule: "No threats, doxxing, or personal info", detail: "Don't post addresses, phone numbers, or anyone's real identity." },
+  { rule: "No hate or harassment", detail: "Criticize the game all you want; don't go after people for who they are or pile on another poster." },
+  { rule: "No spam, scams, or ads", detail: "Including selling anything illegal." },
+  { rule: "Mark big spoilers", detail: "Except on /lore/, where spoilers are expected." },
+  { rule: "Stay on topic", detail: "Each board has its own focus, listed below." },
+];
+
+/** How the rules are enforced, in plain words (shown on /rules). */
+export const ENFORCEMENT = [
+  "Every post and image is checked by an AI screener when it's posted. Clear breaks are removed; borderline posts go to a moderator.",
+  "Anyone can report a post with its Report button. Reported posts go to the moderators' review queue.",
+  "Moderators (admins and janitors) approve or delete posts in the queue. Admins can also block an image so it can't be posted again.",
+  "Deletes can be undone if a moderator got it wrong.",
+];
+
 export function boardRules(slug: string): string {
   return BOARD_RULES[slug] ?? "General discussion about the game.";
 }

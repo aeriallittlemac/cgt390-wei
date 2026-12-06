@@ -16,7 +16,8 @@ import {
   type ModPost,
 } from "@/lib/moderation/posts";
 
-// Human moderation. Every action re-checks admin status on the server.
+// Human moderation. Every action re-checks the role on the server: moderators
+// (admins and janitors) delete, approve, and restore; only admins touch the image blocklist.
 // Deletes are soft (deleted_at + deleted_by) so a mistake can be undone from
 // /admin. Deleting an OP hides the whole thread.
 
@@ -28,6 +29,11 @@ type Simple = { ok: true } | { ok: false; error: string };
 async function requireAdmin() {
   const viewer = await getViewer();
   return viewer?.isAdmin ? viewer : null;
+}
+
+async function requireMod() {
+  const viewer = await getViewer();
+  return viewer?.isMod ? viewer : null;
 }
 
 const validNo = (no: unknown): no is number => Number.isSafeInteger(no) && (no as number) > 0;
@@ -50,8 +56,11 @@ async function addToBlocklist(post: ModPost, adminId: string) {
 }
 
 export async function deletePost(no: number, opts: { blockImage?: boolean } = {}): Promise<ModResult> {
-  const admin = await requireAdmin();
-  if (!admin) return { ok: false, error: "Only admins can delete posts." };
+  const admin = await requireMod();
+  if (!admin) return { ok: false, error: "Only moderators can delete posts." };
+  if (opts?.blockImage === true && !admin.isAdmin) {
+    return { ok: false, error: "Only admins can block images. Delete the post without blocking." };
+  }
   if (!validNo(no)) return { ok: false, error: "Invalid post number." };
 
   const post = await findPost(no);
@@ -74,8 +83,8 @@ export async function deletePost(no: number, opts: { blockImage?: boolean } = {}
  * held image, resolves its reports, and takes it out of the review queue.
  */
 export async function approvePost(no: number): Promise<ModResult> {
-  const admin = await requireAdmin();
-  if (!admin) return { ok: false, error: "Only admins can approve posts." };
+  const admin = await requireMod();
+  if (!admin) return { ok: false, error: "Only moderators can approve posts." };
   if (!validNo(no)) return { ok: false, error: "Invalid post number." };
 
   const post = await findPost(no);
@@ -113,8 +122,8 @@ export async function unblockImage(id: number): Promise<Simple> {
 }
 
 export async function restorePost(no: number): Promise<ModResult> {
-  const admin = await requireAdmin();
-  if (!admin) return { ok: false, error: "Only admins can restore posts." };
+  const admin = await requireMod();
+  if (!admin) return { ok: false, error: "Only moderators can restore posts." };
   if (!validNo(no)) return { ok: false, error: "Invalid post number." };
 
   const post = await findPost(no);

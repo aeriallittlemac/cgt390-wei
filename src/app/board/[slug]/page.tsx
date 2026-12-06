@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getBoard, getCatalog } from "@/lib/board/queries";
+import { archiveStale, getBoard, getCatalog } from "@/lib/board/queries";
+import { boardRules } from "@/lib/moderation/rules";
 import { boardTheme } from "@/lib/board/theme";
 import { CatalogCard } from "@/components/board/CatalogCard";
 import { NewThreadForm } from "@/components/board/NewThreadForm";
@@ -41,6 +42,8 @@ export default async function CatalogPage({ params, searchParams }: Props) {
 
   // The live catalog is capped at thread_limit (150), so filtering and
   // counting in memory is cheap and keeps the counts consistent with the grid.
+  // Stale threads move to the archive whenever the catalog is opened (no cron needed).
+  await archiveStale(board.id);
   const [all, layout] = await Promise.all([getCatalog(board.id), getLayout()]);
   const counts = new Map<string, number>();
   for (const t of all) for (const tg of t.tags) counts.set(tg, (counts.get(tg) ?? 0) + 1);
@@ -61,6 +64,22 @@ export default async function CatalogPage({ params, searchParams }: Props) {
       </header>
 
       <NewThreadForm board={board.slug} tags={board.allowedTags} defaultTag={tag ?? ""} />
+
+      <div className="flex flex-wrap items-start gap-2">
+        <details className="tbox-thin group min-w-0 flex-1 px-3 py-2 text-sm">
+          <summary className="cursor-pointer font-pixel text-xs uppercase text-muted group-open:text-text">
+            Board rules
+          </summary>
+          <p className="mt-2 text-muted">{boardRules(board.slug)}</p>
+          <p className="mt-1 text-muted">
+            Site-wide: nothing sexual involving minors, no porn, gore, doxxing, hate, harassment or
+            spam. Use Report on anything that breaks them.{" "}
+            <Link href="/rules" className="text-accent underline">All rules</Link>
+          </p>
+        </details>
+        <Link href={`/board/${board.slug}/archive`} className="btn btn-sm">Archive</Link>
+        <Link href={`/search?board=${board.slug}`} className="btn btn-sm">Search</Link>
+      </div>
 
       <TagFilter board={board.slug} tags={board.allowedTags} counts={counts} total={all.length} active={tag} />
 

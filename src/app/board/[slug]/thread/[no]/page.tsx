@@ -83,7 +83,9 @@ export default async function ThreadPage({ params }: Props) {
         closedReason={thread.isArchived ? "archived" : thread.isLocked ? "locked" : null}
         bumpLimitReached={thread.replyCount >= board.bumpLimit}
         ownNos={viewer ? await getOwnPostNos(thread.id, viewer.id) : []}
-        isAdmin={viewer?.isAdmin ?? false}
+        canModerate={viewer?.isMod ?? false}
+        canBlock={viewer?.isAdmin ?? false}
+        tag={thread.tags[0] ?? null}
       />
     </div>
   );

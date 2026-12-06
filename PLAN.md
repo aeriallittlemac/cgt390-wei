@@ -169,7 +169,7 @@ Validates the IA and data model.
 **Done when:** a fresh browser can start a thread (with or without an image), reply with a quote, see the
 backlink appear, and the thread bumps to the top of the catalog.
 
-### M3 — Archive + search ⬜
+### M3 — Archive + search ✅
 - Auto-archive: threads with no bump in N days (default 14). Run lazily on catalog load (no cron).
 - Thread limit already archives on overflow (M2).
 - `/board/[slug]/archive` + `/search`: Postgres full-text (`websearch_to_tsquery`) over

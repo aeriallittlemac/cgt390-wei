@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState, useEffect, useState, startTransition } from "react";
+import { useActionState, useEffect, useRef, useState, startTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createThread, type PostState } from "@/app/board/actions";
 import { LIMITS } from "@/lib/board/format";
 import { ImagePicker, imageFromDataTransfer, MAX_BYTES } from "./ImagePicker";
 import { addOwnPost, readSavedName, saveName } from "./ownPosts";
+import { track } from "@/lib/analytics";
 
 const initial: PostState = { ok: false, nonce: 0 };
 
@@ -32,15 +33,24 @@ export function NewThreadForm({
   const [body, setBody] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [state, dispatch, pending] = useActionState(createThread, initial);
+  // What was submitted, for the analytics event once the post goes through.
+  const sent = useRef({ tag: "", hasImage: false });
 
   useEffect(() => setName(readSavedName()), []);
 
   useEffect(() => {
     if (state.ok && state.postNo && state.href) {
       addOwnPost(state.postNo);
+      track("post_created", {
+        kind: "thread",
+        board,
+        thread: state.postNo,
+        tag: sent.current.tag || "none",
+        has_image: sent.current.hasImage,
+      });
       router.push(state.href);
     }
-  }, [state, router]);
+  }, [state, router, board]);
 
   if (!open) {
     return (
@@ -70,6 +80,7 @@ export function NewThreadForm({
     fd.set("tag", tag);
     fd.set("body", body);
     if (file) fd.set("image", file);
+    sent.current = { tag, hasImage: Boolean(file) };
     startTransition(() => dispatch(fd));
   }
 

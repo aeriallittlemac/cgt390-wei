@@ -10,7 +10,7 @@ import {
   verifiedTripcodes,
   type AttachmentMeta,
 } from "@/db/schema";
-import type { PublicPost } from "./format";
+import { HIT_END, HIT_START, type PublicPost } from "./format";
 
 export type BoardSummary = Awaited<ReturnType<typeof listBoards>>[number];
 export type CatalogThread = Awaited<ReturnType<typeof getCatalog>>[number];
@@ -24,6 +24,7 @@ export async function listBoards() {
       name: boards.name,
       description: boards.description,
       theme: boards.theme,
+      allowedTags: boards.allowedTags,
       // Correlated subqueries: reference the outer row as "boards"."id" explicitly
       // (an interpolated column renders unqualified and binds to the inner table).
       threadCount: sql<number>`(select count(*)::int from threads t where t.board_id = "boards"."id" and not t.is_archived
@@ -86,7 +87,209 @@ export async function getCatalog(boardId: string) {
   }));
 }
 
-export type TrendingThread = NonNullable<Awaited<ReturnType<typeof getTrendingThread>>>;
+/** Threads with no bump for this long fall into the archive (read-only, still searchable). */
+export const ARCHIVE_AFTER_DAYS = 14;
+
+/**
+ * Archive this board's stale threads. Runs lazily when the catalog loads (no
+ * cron needed); pinned threads never go stale. Returns how many were archived.
+ */
+export async function archiveStale(boardId: string): Promise<number> {
+  const db = await getDb();
+  const rows = await db
+    .update(threads)
+    .set({ isArchived: true, archivedAt: new Date() })
+    .where(
+      and(
+        eq(threads.boardId, boardId),
+        eq(threads.isArchived, false),
+        eq(threads.isPinned, false),
+        sql`${threads.lastBumpedAt} < now() - make_interval(days => ${ARCHIVE_AFTER_DAYS})`,
+      ),
+    )
+    .returning({ id: threads.id });
+  return rows.length;
+}
+
+export type ArchivedThread = Awaited<ReturnType<typeof getArchive>>[number];
+
+/** A board's archived threads, most recently archived first. */
+export async function getArchive(boardId: string, limit = 200) {
+  const db = await getDb();
+  const rows = await db
+    .select({
+      subject: threads.subject,
+      tags: threads.tags,
+      replyCount: threads.replyCount,
+      imageCount: threads.imageCount,
+      archivedAt: threads.archivedAt,
+      lastBumpedAt: threads.lastBumpedAt,
+      opNo: posts.id,
+      opBody: posts.body,
+      thumbUrl: posts.attachmentThumbUrl,
+      imageStatus: posts.imageStatus,
+    })
+    .from(threads)
+    .innerJoin(posts, and(eq(posts.threadId, threads.id), eq(posts.isOp, true), isNull(posts.deletedAt)))
+    .where(and(eq(threads.boardId, boardId), eq(threads.isArchived, true)))
+    .orderBy(desc(sql`coalesce(${threads.archivedAt}, ${threads.lastBumpedAt})`))
+    .limit(limit);
+  return rows.map(({ imageStatus, ...r }) => ({
+    ...r,
+    thumbUrl: imageStatus === "held" ? null : r.thumbUrl,
+    archivedAt: (r.archivedAt ?? r.lastBumpedAt).toISOString(),
+    lastBumpedAt: r.lastBumpedAt.toISOString(),
+  }));
+}
+
+// ------------------------------------------------------------------ search
+
+export type SearchScope = "all" | "live" | "archived";
+export type SearchFilters = {
+  board?: string | null;
+  tag?: string | null;
+  scope?: SearchScope;
+};
+export type SearchHit = Awaited<ReturnType<typeof runSearch>>[number];
+
+/**
+ * Full-text search over post bodies and thread subjects (Postgres websearch
+ * syntax: "exact phrase", -exclude, or). Only live posts in live threads.
+ */
+export async function searchPosts(q: string, filters: SearchFilters = {}, limit = 50) {
+  const query = q.trim().slice(0, 200);
+  if (!/[\p{L}\p{N}]/u.test(query)) return [];
+  const tsq = sql`websearch_to_tsquery('english', ${query})`;
+  return runSearch({
+    filters,
+    limit,
+    match: sql`("posts"."search" @@ ${tsq} or ("posts"."is_op" and "threads"."search" @@ ${tsq}))`,
+    rank: sql`ts_rank("posts"."search", ${tsq}) + case when "posts"."is_op" then ts_rank("threads"."search", ${tsq}) else 0 end`,
+    headline: tsq,
+  });
+}
+
+/**
+ * Posts whose image is the same picture: identical file, or a dHash within
+ * MAX_DISTANCE bits (resized, re-saved, or mirrored copies). Held images never match.
+ */
+export async function searchByImage(
+  sha256: string,
+  dhashes: (string | null)[],
+  filters: SearchFilters = {},
+  maxDistance = 8,
+  limit = 50,
+) {
+  const usable = dhashes.filter((h): h is string => Boolean(h && /^[0-9a-f]{16}$/.test(h)));
+  const dist = usable.length
+    ? sql`least(${sql.join(
+        usable.map((h) => sql`bit_count(('x' || "posts"."image_dhash")::bit(64) # ('x' || ${h})::bit(64))`),
+        sql`, `,
+      )})`
+    : sql`64`;
+  return runSearch({
+    filters,
+    limit,
+    match: sql`"posts"."image_status" = 'ok' and "posts"."attachment_url" is not null and (
+      "posts"."image_sha256" = ${sha256}
+      or ("posts"."image_dhash" ~ '^[0-9a-f]{16}$' and ${dist} <= ${maxDistance}))`,
+    // Exact copies first, then the closest fingerprints.
+    rank: sql`case when "posts"."image_sha256" = ${sha256} then 100 else 64 - ${dist} end`,
+    headline: null,
+  });
+}
+
+async function runSearch(o: {
+  filters: SearchFilters;
+  limit: number;
+  match: ReturnType<typeof sql>;
+  rank: ReturnType<typeof sql>;
+  headline: ReturnType<typeof sql> | null;
+}) {
+  const db = await getDb();
+  const { board, tag, scope = "all" } = o.filters;
+  const excerpt = o.headline
+    ? sql<string>`ts_headline('english', "posts"."body", ${o.headline},
+        ${`StartSel=${HIT_START}, StopSel=${HIT_END}, MaxWords=40, MinWords=12, MaxFragments=2, FragmentDelimiter=" … "`})`
+    : sql<string>`left("posts"."body", 240)`;
+  const rows = await db
+    .select({
+      no: posts.id,
+      isOp: posts.isOp,
+      createdAt: posts.createdAt,
+      excerpt,
+      thumbUrl: posts.attachmentThumbUrl,
+      imageStatus: posts.imageStatus,
+      subject: threads.subject,
+      tags: threads.tags,
+      archived: threads.isArchived,
+      boardSlug: boards.slug,
+      opNo: sql<number>`(select o.id from posts o where o.thread_id = "posts"."thread_id" and o.is_op limit 1)`,
+      rank: sql<number>`${o.rank}`,
+    })
+    .from(posts)
+    .innerJoin(threads, eq(threads.id, posts.threadId))
+    .innerJoin(boards, eq(boards.id, posts.boardId))
+    .where(
+      and(
+        isNull(posts.deletedAt),
+        liveOp,
+        o.match,
+        board ? eq(boards.slug, board) : undefined,
+        tag ? sql`${tag} = any("threads"."tags")` : undefined,
+        scope === "live" ? eq(threads.isArchived, false) : scope === "archived" ? eq(threads.isArchived, true) : undefined,
+      ),
+    )
+    .orderBy(desc(sql`${o.rank}`), desc(posts.id))
+    .limit(o.limit);
+  return rows.map(({ imageStatus, rank: _rank, ...r }) => ({
+    ...r,
+    thumbUrl: imageStatus === "held" ? null : r.thumbUrl,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+/**
+ * Posts that might answer a free-form question, for "Ask the archive". Any of
+ * the question's words can match (OR), best matches first.
+ */
+export async function postsForQuestion(question: string, limit = 12) {
+  const q = question.trim().slice(0, 300);
+  if (!/[\p{L}\p{N}]/u.test(q)) return [];
+  const db = await getDb();
+  // websearch_to_tsquery ANDs the words; a question rarely matches every word, so OR them.
+  const tsq = sql`replace(websearch_to_tsquery('english', ${q})::text, '&', '|')::tsquery`;
+  const rows = await db
+    .select({
+      no: posts.id,
+      body: posts.body,
+      isOp: posts.isOp,
+      createdAt: posts.createdAt,
+      subject: threads.subject,
+      boardSlug: boards.slug,
+      archived: threads.isArchived,
+      opNo: sql<number>`(select o.id from posts o where o.thread_id = "posts"."thread_id" and o.is_op limit 1)`,
+    })
+    .from(posts)
+    .innerJoin(threads, eq(threads.id, posts.threadId))
+    .innerJoin(boards, eq(boards.id, posts.boardId))
+    .where(
+      and(
+        isNull(posts.deletedAt),
+        liveOp,
+        sql`numnode(${tsq}) > 0`,
+        sql`("posts"."search" @@ ${tsq} or ("posts"."is_op" and "threads"."search" @@ ${tsq}))`,
+      ),
+    )
+    .orderBy(
+      desc(sql`ts_rank("posts"."search", ${tsq}) + case when "posts"."is_op" then ts_rank("threads"."search", ${tsq}) else 0 end`),
+      desc(posts.id),
+    )
+    .limit(limit);
+  return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
+}
+
+export type TrendingThread =NonNullable<Awaited<ReturnType<typeof getTrendingThread>>>;
 
 /**
  * The site's hottest live thread: most posts in the last 24 hours (ties: latest bump).

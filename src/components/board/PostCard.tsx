@@ -87,14 +87,14 @@ export function PostCard({
 
       {post.imageHeld && (
         <div
-          className={`${preview ? "h-16 w-20" : "h-32 w-40"} float-left mb-1 mr-4 grid place-items-center rounded border-2 border-dashed border-line p-2 text-center text-xs text-faint`}
+          className={`${preview ? "h-16 w-20 float-left mr-4" : "h-32 w-40 sm:float-left sm:mr-4"} mb-1 grid place-items-center rounded border-2 border-dashed border-line p-2 text-center text-xs text-faint`}
         >
           Image held for review
         </div>
       )}
 
       {post.image && (
-        <figure className={expanded ? "mb-2" : "float-left mb-1 mr-4"}>
+        <figure className={expanded ? "mb-2" : preview ? "float-left mb-1 mr-4" : "mb-2 sm:float-left sm:mb-1 sm:mr-4"}>
           <figcaption className="mb-1 max-w-[250px] truncate text-xs text-faint">
             <a href={post.image.url} target="_blank" rel="noreferrer" className="hover:text-text">
               {post.image.name}
@@ -118,7 +118,7 @@ export function PostCard({
                   ? "max-h-[85vh] max-w-full cursor-zoom-out rounded"
                   : preview
                     ? "max-h-32 max-w-32 rounded"
-                    : "max-h-[250px] max-w-[250px] rounded"
+                    : "max-h-[250px] max-w-full rounded sm:max-w-[250px]"
               }
             />
           </button>

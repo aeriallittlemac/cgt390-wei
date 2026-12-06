@@ -45,19 +45,19 @@ export default async function RootLayout({
               </Link>
               <nav className="font-pixel flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs uppercase text-white/70">
                 <Link href="/" className="hover:text-white">Boards</Link>
-                <span className="cursor-not-allowed text-white/35" title="Coming later">
-                  Archive
-                </span>
+                <Link href="/search" className="hover:text-white">Search</Link>
+                <Link href="/ask" className="hover:text-white">Ask</Link>
+                <Link href="/rules" className="hover:text-white">Rules</Link>
                 {viewer ? (
                   <>
                     <Link href="/me" className="hover:text-white">My posts</Link>
-                    {viewer.isAdmin && (
+                    {viewer.isMod && (
                       <Link href="/admin" className="text-danger hover:brightness-125">
-                        Admin
+                        {viewer.isAdmin ? "Admin" : "Mod"}
                       </Link>
                     )}
                     <form action={signOut} className="flex items-center gap-2">
-                      <span className="normal-case text-white/40">{viewer.username}</span>
+                      <span className="hidden normal-case text-white/40 sm:inline">{viewer.username}</span>
                       <button type="submit" className="uppercase hover:text-white">Sign out</button>
                     </form>
                   </>
@@ -71,7 +71,10 @@ export default async function RootLayout({
           <CharacterDodge />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
           <footer className="border-t border-line py-5 text-center text-xs text-faint">
-            No account needed. Posts are public and archived; signing in only lets you find your own.
+            No account needed. Posts are public and archived; signing in only lets you find your own.{" "}
+            <Link href="/rules" className="underline hover:text-text">Rules</Link>
+            {" · "}
+            <Link href="/search" className="underline hover:text-text">Search</Link>
             <br />
             Posts and images are screened by an AI service (Anthropic) to catch rule-breaking content.
           </footer>

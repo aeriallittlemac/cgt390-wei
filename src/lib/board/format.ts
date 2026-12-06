@@ -92,3 +92,7 @@ export const LIMITS = {
   subject: 100,
   name: 80, // raw name field incl. #secret
 } as const;
+
+/** Marks around matched words in search excerpts (ts_headline; rendered as <mark>). */
+export const HIT_START = "\u27e6";
+export const HIT_END = "\u27e7";

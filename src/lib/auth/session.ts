@@ -13,17 +13,27 @@ import { accounts, sessions } from "@/db/schema";
 export const SESSION_COOKIE = "iwb_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export type Viewer = { id: string; username: string; isAdmin: boolean };
+/** isMod: admins and janitors (review queue, approve/delete). Admin-only: blocklist, layout. */
+export type Viewer = { id: string; username: string; isAdmin: boolean; isMod: boolean; role: "admin" | "janitor" | "user" };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-/** Usernames in ADMIN_USERNAMES (comma-separated, case-insensitive) are admins. */
-export function isAdminUsername(username: string): boolean {
-  const list = (process.env.ADMIN_USERNAMES ?? "")
+function listed(envVar: string, username: string): boolean {
+  const list = (process.env[envVar] ?? "")
     .split(",")
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
   return list.includes(username.toLowerCase());
+}
+
+/** Usernames in ADMIN_USERNAMES (comma-separated, case-insensitive) are admins. */
+export function isAdminUsername(username: string): boolean {
+  return listed("ADMIN_USERNAMES", username);
+}
+
+/** Usernames in JANITOR_USERNAMES are janitors: they work the review queue, nothing else. */
+export function isJanitorUsername(username: string): boolean {
+  return listed("JANITOR_USERNAMES", username);
 }
 
 /** Starts a session and sets the cookie. Call only from Server Actions / Route Handlers. */
@@ -65,7 +75,15 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     await db.delete(sessions).where(eq(sessions.id, row.sessionId));
     return null;
   }
-  return { id: row.id, username: row.username, isAdmin: isAdminUsername(row.username) };
+  const isAdmin = isAdminUsername(row.username);
+  const isJanitor = !isAdmin && isJanitorUsername(row.username);
+  return {
+    id: row.id,
+    username: row.username,
+    isAdmin,
+    isMod: isAdmin || isJanitor,
+    role: isAdmin ? "admin" : isJanitor ? "janitor" : "user",
+  };
 });
 
 /** Ends the current session server-side and clears the cookie. */

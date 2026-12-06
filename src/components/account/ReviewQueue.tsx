@@ -32,7 +32,7 @@ const VERDICT_LABEL: Record<string, string> = {
   skipped: "Not AI-checked",
 };
 
-export function ReviewQueue({ items }: { items: QueueItem[] }) {
+export function ReviewQueue({ items, canBlock = false }: { items: QueueItem[]; canBlock?: boolean }) {
   if (items.length === 0) {
     return (
       <p className="tbox p-8 text-center text-sm text-muted">
@@ -43,13 +43,13 @@ export function ReviewQueue({ items }: { items: QueueItem[] }) {
   return (
     <ul className="tbox divide-y divide-line overflow-hidden">
       {items.map((item) => (
-        <Row key={item.no} item={item} />
+        <Row key={item.no} item={item} canBlock={canBlock} />
       ))}
     </ul>
   );
 }
 
-function Row({ item: p }: { item: QueueItem }) {
+function Row({ item: p, canBlock }: { item: QueueItem; canBlock: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [shown, setShown] = useState(false);
@@ -60,6 +60,7 @@ function Row({ item: p }: { item: QueueItem }) {
     if (kind === "delete") {
       if (!window.confirm(p.isOp ? `Delete thread No.${p.no}?` : `Delete post No.${p.no}?`)) return;
       blockImage =
+        canBlock &&
         p.hasImage &&
         !p.imageBlocked &&
         window.confirm("Also block this image from being posted again?\n\nOK = block it\nCancel = just delete");

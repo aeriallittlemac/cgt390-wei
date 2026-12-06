@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getTrendingThread, listBoards, type TrendingThread } from "@/lib/board/queries";
 import { RelativeTime } from "@/components/board/RelativeTime";
 import { Suit, SUITS } from "@/components/game/Suit";
@@ -6,6 +5,7 @@ import { Placed } from "@/components/game/Placed";
 import { frameOf } from "@/components/game/layout";
 import { randomCharacter } from "@/components/game/characters";
 import { getLayout } from "@/lib/site/layout";
+import { TrackedLink } from "@/components/Tracked";
 
 export const dynamic = "force-dynamic";
 
@@ -47,8 +47,10 @@ export default async function HomePage() {
           <ul className="space-y-3 py-1">
             {boards.map((b, i) => (
               <li key={b.slug} style={{ marginLeft: `${i * 1}rem` }}>
-                <Link
+                <TrackedLink
                   href={`/board/${b.slug}`}
+                  event="board_click"
+                  params={{ board: b.slug, position: i + 1 }}
                   className="game-card group relative block rounded-xl border-[3px] border-black bg-card px-4 py-3 pr-16 text-card-ink shadow-[4px_5px_0_rgba(0,0,0,0.35)] focus-visible:outline-none"
                   style={{ "--i": i } as React.CSSProperties}
                 >
@@ -68,7 +70,7 @@ export default async function HomePage() {
                     kind={SUITS[i % SUITS.length]}
                     className={`absolute right-4 top-1/2 h-8 w-8 -translate-y-1/2 ${i % 2 ? "text-black" : "text-card-blue"}`}
                   />
-                </Link>
+                </TrackedLink>
               </li>
             ))}
           </ul>
@@ -84,7 +86,7 @@ export default async function HomePage() {
 function Trending({ t }: { t: TrendingThread | null }) {
   if (!t) {
     return (
-      <div className="tbox relative mt-4 self-start p-4 pt-5 text-sm">
+      <div className="tbox relative order-first mt-4 self-start p-4 pt-5 text-sm lg:order-none">
         <span className="tbox-tag absolute -top-3.5 left-3">Trending</span>
         No threads yet. Pick a board and start the first one.
       </div>
@@ -93,9 +95,11 @@ function Trending({ t }: { t: TrendingThread | null }) {
   const hot = t.recent > 0;
   const title = t.subject || t.opBody.split("\n")[0] || `Thread No.${t.opNo}`;
   return (
-    <Link
+    <TrackedLink
       href={`/board/${t.boardSlug}/thread/${t.opNo}`}
-      className="tbox trending-glow group relative mt-4 flex min-h-0 flex-col gap-2 self-start p-4 pt-6 transition-transform hover:-translate-y-1 lg:max-h-full"
+      event="featured_click"
+      params={{ board: t.boardSlug, thread: t.opNo, trending: hot }}
+      className="tbox trending-glow group relative order-first mt-4 flex lg:order-none min-h-0 flex-col gap-2 self-start p-4 pt-6 transition-transform hover:-translate-y-1 lg:max-h-full"
     >
       <span className="tbox-tag absolute -top-4 left-3 !text-sm">{hot ? "★ Trending" : "Latest thread"}</span>
       {t.thumbUrl && (
@@ -110,6 +114,6 @@ function Trending({ t }: { t: TrendingThread | null }) {
         {t.replyCount} replies · {t.imageCount} images · <RelativeTime iso={t.lastBumpedAt} />
       </p>
       <span className="btn-primary mt-1 self-start">Join thread ▸</span>
-    </Link>
+    </TrackedLink>
   );
 }

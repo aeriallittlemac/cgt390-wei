@@ -6,7 +6,17 @@ import { ModButton } from "./ModButton";
 type Row = ListedPost & { deletedBy?: string | null };
 
 /** Post rows for My posts and the admin page. `mod` adds delete/restore buttons. */
-export function PostList({ posts, mod, empty }: { posts: Row[]; mod?: boolean; empty: string }) {
+export function PostList({
+  posts,
+  mod,
+  canBlock = false,
+  empty,
+}: {
+  posts: Row[];
+  mod?: boolean;
+  canBlock?: boolean;
+  empty: string;
+}) {
   if (posts.length === 0) {
     return <p className="tbox p-8 text-center text-sm text-muted">{empty}</p>;
   }
@@ -48,6 +58,7 @@ export function PostList({ posts, mod, empty }: { posts: Row[]; mod?: boolean; e
                 isOp={p.isOp}
                 hasImage={p.hasImage}
                 imageBlocked={p.imageBlocked}
+                canBlock={canBlock}
               />
             )}
           </li>
