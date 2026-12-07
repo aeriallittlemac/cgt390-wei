@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { ARCHIVE_AFTER_DAYS, archiveStale, getArchive, getBoard } from "@/lib/board/queries";
 import { boardTheme } from "@/lib/board/theme";
 import { RelativeTime } from "@/components/board/RelativeTime";
@@ -17,7 +18,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ArchivePage({ params }: Props) {
   const board = await getBoard((await params).slug);
   if (!board) notFound();
-  await archiveStale(board.id);
+  // Opening the catalog archives stale threads; here it only needs to happen eventually.
+  after(() => archiveStale(board.id));
   const threads = await getArchive(board.id);
 
   return (

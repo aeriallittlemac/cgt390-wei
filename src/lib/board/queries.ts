@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
@@ -38,11 +39,12 @@ export async function listBoards() {
   return rows;
 }
 
-export async function getBoard(slug: string) {
+/** Cached per request: generateMetadata and the page share one lookup. */
+export const getBoard = cache(async (slug: string) => {
   const db = await getDb();
   const [board] = await db.select().from(boards).where(eq(boards.slug, slug)).limit(1);
   return board ?? null;
-}
+});
 
 /**
  * True for a `threads` row whose OP hasn't been deleted by a moderator.
@@ -416,8 +418,8 @@ export async function getPublicPost(no: number): Promise<PublicPost | null> {
   return row ? toPublicPost(row) : null;
 }
 
-/** Thread addressed by its OP's post number. Returns null if `opNo` isn't an OP. */
-export async function getThreadByOpNo(boardId: string, opNo: number) {
+/** Thread addressed by its OP's post number. Returns null if `opNo` isn't an OP. Cached per request. */
+export const getThreadByOpNo = cache(async (boardId: string, opNo: number) => {
   const db = await getDb();
   const [thread] = await db
     .select({
@@ -445,7 +447,7 @@ export async function getThreadByOpNo(boardId: string, opNo: number) {
     .orderBy(asc(posts.id));
 
   return { ...thread, opNo, posts: rows.map(toPublicPost) };
-}
+});
 
 /** Post numbers in a thread written by this account (for "(You)" on any device). */
 export async function getOwnPostNos(threadId: string, accountId: string): Promise<number[]> {
