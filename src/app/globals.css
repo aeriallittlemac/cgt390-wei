@@ -280,14 +280,14 @@ h1, h2, h3, .font-mono {
   background: #fff;
   pointer-events: none;
   z-index: 60;
-  animation: swoosh 0.55s cubic-bezier(0.33, 1, 0.68, 1) forwards;
+  animation: swoosh 0.4s cubic-bezier(0.33, 1, 0.68, 1) forwards;
 }
 @keyframes page-in {
   from { opacity: 0; transform: translateX(-2.5rem); }
   to { opacity: 1; transform: none; }
 }
 .page-in {
-  animation: page-in 0.4s cubic-bezier(0.33, 1, 0.68, 1) 0.12s both;
+  animation: page-in 0.22s cubic-bezier(0.33, 1, 0.68, 1) both;
 }
 
 /* Cards fly in from the left, staggered (--i), tilted like the menu's stack. */
@@ -297,7 +297,7 @@ h1, h2, h3, .font-mono {
 }
 .game-card {
   transform: rotate(-3deg);
-  animation: card-in 0.32s cubic-bezier(0.33, 1, 0.68, 1) calc(0.2s + var(--i, 0) * 0.06s) both;
+  animation: card-in 0.26s cubic-bezier(0.33, 1, 0.68, 1) calc(0.05s + var(--i, 0) * 0.04s) both;
   transition: translate 0.18s cubic-bezier(0.33, 1, 0.68, 1);
 }
 .game-card:hover,
@@ -315,10 +315,10 @@ h1, h2, h3, .font-mono {
   to { transform: none; }
 }
 .slide-from-right {
-  animation: slide-from-right 0.7s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
+  animation: slide-from-right 0.5s cubic-bezier(0.33, 1, 0.68, 1) 0.05s both;
 }
 .slide-from-left {
-  animation: slide-from-left 0.7s cubic-bezier(0.33, 1, 0.68, 1) 0.15s both;
+  animation: slide-from-left 0.5s cubic-bezier(0.33, 1, 0.68, 1) 0.05s both;
 }
 
 /* A character's second expression, swapped in while a thread button in the same
@@ -362,8 +362,31 @@ h1, h2, h3, .font-mono {
   animation: pan 40s linear infinite alternate;
 }
 
+/* Loading screen: appears after a short beat, dots tick like a textbox waiting. */
+@keyframes loading-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.loading-in {
+  animation: loading-in 0.2s ease-out 0.25s both;
+}
+.loading-dots::after {
+  content: "";
+  display: inline-block;
+  width: 1.5em;
+  text-align: left;
+  animation: loading-dots 0.9s steps(4) infinite;
+}
+@keyframes loading-dots {
+  0% { content: ""; }
+  25% { content: "."; }
+  50% { content: ".."; }
+  75% { content: "..."; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .swoosh { display: none; }
+  .loading-in { animation: none; }
   .page-in, .game-card, .room-pan, .trending-glow, .expr-alt, .slide-from-left, .slide-from-right { animation: none; }
 }
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { archiveStale, getBoard, getCatalog } from "@/lib/board/queries";
+import { ARCHIVE_AFTER_DAYS, archiveStale, getBoard, getCatalog } from "@/lib/board/queries";
 import { boardRules } from "@/lib/moderation/rules";
 import { boardTheme } from "@/lib/board/theme";
 import { CatalogCard } from "@/components/board/CatalogCard";
@@ -43,8 +43,10 @@ export default async function CatalogPage({ params, searchParams }: Props) {
   // The live catalog is capped at thread_limit (150), so filtering and
   // counting in memory is cheap and keeps the counts consistent with the grid.
   // Stale threads move to the archive whenever the catalog is opened (no cron needed).
-  await archiveStale(board.id);
-  const [all, layout] = await Promise.all([getCatalog(board.id), getLayout()]);
+  // That runs alongside the catalog query; threads it archives are dropped here too.
+  const [, catalog, layout] = await Promise.all([archiveStale(board.id), getCatalog(board.id), getLayout()]);
+  const staleBefore = Date.now() - ARCHIVE_AFTER_DAYS * 24 * 60 * 60 * 1000;
+  const all = catalog.filter((t) => t.isPinned || Date.parse(t.lastBumpedAt) >= staleBefore);
   const counts = new Map<string, number>();
   for (const t of all) for (const tg of t.tags) counts.set(tg, (counts.get(tg) ?? 0) + 1);
   const threads = tag ? all.filter((t) => t.tags.includes(tag)) : all;

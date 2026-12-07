@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { LAYOUT_TAG } from "@/lib/site/layout";
 import { getDb } from "@/db";
 import { siteSettings } from "@/db/schema";
 import { getViewer } from "@/lib/auth/session";
@@ -15,6 +16,7 @@ export async function saveLayout(raw: unknown): Promise<{ ok: true } | { ok: fal
     .insert(siteSettings)
     .values({ key: "layout", value, updatedBy: viewer.id })
     .onConflictDoUpdate({ target: siteSettings.key, set: { value, updatedAt: new Date(), updatedBy: viewer.id } });
+  revalidateTag(LAYOUT_TAG);
   revalidatePath("/", "layout");
   return { ok: true };
 }
