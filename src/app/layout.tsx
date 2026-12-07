@@ -6,6 +6,7 @@ import { signOut } from "@/app/account/actions";
 import { Cameos } from "@/components/game/Cameos";
 import { CharacterDodge } from "@/components/game/CharacterDodge";
 import { getLayout } from "@/lib/site/layout";
+import { aiConfigured } from "@/lib/moderation/screen";
 import { Pixelify_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -76,7 +77,9 @@ export default async function RootLayout({
             {" · "}
             <Link href="/search" className="underline hover:text-text">Search</Link>
             <br />
-            Posts and images are screened by an AI service (Anthropic) to catch rule-breaking content.
+            {aiConfigured()
+              ? "Posts and images are screened by an AI service (Anthropic) to catch rule-breaking content."
+              : "Images are checked on our server for explicit content before they're posted."}
           </footer>
         </div>
       </body>

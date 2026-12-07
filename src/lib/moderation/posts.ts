@@ -155,6 +155,7 @@ export async function saveScreening(postId: number, s: Screening) {
  * keeps the more severe of the text and image verdicts, and acts on it.
  * - remove → soft-deleted by the AI filter, queued so a human can restore it
  * - flag / refused → queued for review
+ * An unsure image verdict also queues the post (its image may already be public).
  */
 export async function screenPostText(postNo: number, imageScreening: Screening | null) {
   const post = await findPost(postNo);
@@ -166,7 +167,12 @@ export async function screenPostText(postNo: number, imageScreening: Screening |
   if (text.verdict === "remove") {
     await softDelete(post, null);
     await queueForReview(post.id);
-  } else if (text.verdict === "flag" || text.verdict === "refused") {
+  } else if (
+    text.verdict === "flag" ||
+    text.verdict === "refused" ||
+    imageScreening?.verdict === "flag" ||
+    imageScreening?.verdict === "error"
+  ) {
     await queueForReview(post.id);
   }
   refreshBoard(post.boardSlug);

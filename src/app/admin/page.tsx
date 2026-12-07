@@ -52,7 +52,7 @@ export default async function AdminPage() {
   }
   if (admin && !aiConfigured()) {
     warnings.push(
-      <>AI screening is off (<code>ANTHROPIC_API_KEY</code> isn&apos;t set). Every uploaded image is held here until you approve it, and text isn&apos;t screened.</>,
+      <>Claude screening is off (<code>ANTHROPIC_API_KEY</code> isn&apos;t set), so images go through the free on-server nudity detector: explicit ones are rejected, and unsure ones are posted and listed in the review queue (set <code>NSFW_HOLD_UNSURE=1</code> to hide them until you approve). It doesn&apos;t catch gore or other rule-breaking images, and text isn&apos;t screened; reports still work.</>,
     );
   }
   if (admin && !process.env.CSAM_HASH_MATCHING) {

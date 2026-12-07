@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Native/WASM packages: load from node_modules at runtime instead of bundling.
-  serverExternalPackages: ["@electric-sql/pglite", "sharp"],
+  serverExternalPackages: ["@electric-sql/pglite", "sharp", "@tensorflow/tfjs", "nsfwjs"],
   // src/db/index.ts reads these at runtime to set up a fresh database.
   outputFileTracingIncludes: {
     "/**": ["./src/db/local/*.sql", "./supabase/migrations/*.sql"],

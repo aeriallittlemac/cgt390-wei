@@ -9,7 +9,8 @@ import { boards, moderationEvents, posts, threads, verifiedTripcodes } from "@/d
 import { parseNameField, posterIdentity } from "@/lib/board/identity";
 import { ImageError, processImage, type ProcessedImage } from "@/lib/board/images";
 import { newMediaBase, putHeld, putPublic, uploadsAvailable } from "@/lib/board/storage";
-import { screenImage } from "@/lib/moderation/screen";
+import { aiConfigured, screenImage } from "@/lib/moderation/screen";
+import { classifyImage } from "@/lib/moderation/nsfw";
 import { screenPostText } from "@/lib/moderation/posts";
 import { LIMITS } from "@/lib/board/format";
 import { getViewer } from "@/lib/auth/session";
@@ -114,9 +115,15 @@ type ImageContext = { boardId: string; boardSlug: string; posterHash: string; ca
 /**
  * Every upload is screened BEFORE anything is stored:
  *   1. blocklist (images moderators removed)  → rejected
- *   2. AI screening                           → ok:      published
+ *   2. Claude screening (ANTHROPIC_API_KEY)   → ok:      published
  *                                               remove/refused: rejected, never stored, logged
- *                                               flag/error/skipped: stored privately, held for a human
+ *                                               flag/error: stored privately, held for a human
+ *      or, without a key, the free on-server nudity detector (lib/moderation/nsfw.ts):
+ *                                               ok:      published
+ *                                               remove:  rejected, never stored, logged
+ *                                               flag:    published and queued for review
+ *                                                        (held instead if NSFW_HOLD_UNSURE=1)
+ *                                               error:   held for a human
  */
 async function prepareImage(file: File | null, ctx: ImageContext) {
   if (!file) return null;
@@ -129,7 +136,10 @@ async function prepareImage(file: File | null, ctx: ImageContext) {
       throw new ImageError("This image was removed by a moderator and can't be posted again.");
     }
 
-    const screening = await screenImage(ctx.boardSlug, img.full, ctx.caption);
+    const useClaude = aiConfigured();
+    const screening = useClaude
+      ? await screenImage(ctx.boardSlug, img.full, ctx.caption)
+      : await classifyImage(img.full);
     if (screening.verdict === "remove" || screening.verdict === "refused") {
       const db = await getDb();
       await db.insert(moderationEvents).values({
@@ -142,7 +152,9 @@ async function prepareImage(file: File | null, ctx: ImageContext) {
       });
       throw new ImageError("This image can't be posted here.");
     }
-    const held = screening.verdict !== "ok";
+    const held = useClaude
+      ? screening.verdict !== "ok"
+      : screening.verdict === "error" || (screening.verdict === "flag" && process.env.NSFW_HOLD_UNSURE === "1");
     return { fields: await storeImage(img, held), screening };
   } catch (e) {
     if (e instanceof ImageError) throw e;

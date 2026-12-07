@@ -22,8 +22,12 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
   *before* it's stored: clear violations are rejected (and logged), unsure ones are kept
   privately and hidden until an admin approves them. Text is screened right after posting.
   Anyone can report a post; an "illegal content" report, or 3 reports, hides its image.
-  Everything flagged lands in the Review queue on `/admin`. Without an
-  `ANTHROPIC_API_KEY`, every image waits for admin approval.
+  Everything flagged lands in the Review queue on `/admin`.
+- ✅ **Free image check without a Claude key:** with no `ANTHROPIC_API_KEY`, uploads go
+  through NSFW.js, a nudity classifier that runs on the site's own server (no account, no
+  bill). Clearly explicit images are rejected; unsure ones are posted and listed in the
+  review queue (`NSFW_HOLD_UNSURE=1` hides them until approved). It only detects sexual
+  content: not gore, hate symbols, or illegal material, and text isn't screened.
 - ✅ **Game look:** styled after the game's main menu. Title art header, boards as the
   menu's tilted playing cards, the white swoosh page transition, room art panning behind
   board titles, and character portraits (`public/game/`, copied from the game's sprites)
