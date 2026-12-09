@@ -78,20 +78,25 @@ export function ReplyForm({
           </button>
         )}
       </div>
-      <div className="flex gap-2">
-        <input
-          value={draft.name}
-          onChange={(e) => onChange({ name: e.target.value })}
-          maxLength={LIMITS.name}
-          placeholder="Anonymous  (name#trip)"
-          autoComplete="off"
-          className="field min-w-0 flex-1"
-        />
-        <label className="flex items-center gap-1.5 text-xs text-muted" title="Reply without bumping the thread">
+      <div className="flex items-end gap-2">
+        <label className="block min-w-0 flex-1 space-y-1">
+          <span className="font-pixel block text-[10px] uppercase text-muted">Name (optional)</span>
+          <input
+            value={draft.name}
+            onChange={(e) => onChange({ name: e.target.value })}
+            maxLength={LIMITS.name}
+            placeholder="Anonymous  (name#trip)"
+            autoComplete="off"
+            className="field w-full"
+          />
+        </label>
+        <label className="flex min-h-9 items-center gap-1.5 text-xs text-muted" title="Reply without bumping the thread">
           <input type="checkbox" checked={draft.sage} onChange={(e) => onChange({ sage: e.target.checked })} />
           sage
         </label>
       </div>
+      <label className="block space-y-1">
+      <span className="font-pixel block text-[10px] uppercase text-muted">{anchoredTo ? "Reply to >>" + anchoredTo : "Reply"}</span>
       <textarea
         ref={textRef}
         value={draft.body}
@@ -111,9 +116,10 @@ export function ReplyForm({
         }}
         maxLength={LIMITS.body}
         rows={4}
-        placeholder="Reply… (Ctrl+Enter to post)"
+        placeholder="Ctrl+Enter to post"
         className="field w-full resize-y"
       />
+      </label>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ImagePicker file={draft.file} onChange={(file) => onChange({ file })} />
         <div className="flex items-center gap-3">

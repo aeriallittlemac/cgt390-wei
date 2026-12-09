@@ -555,8 +555,11 @@ export async function getReviewQueue(limit = 100) {
   }));
 }
 
-/** Uploads rejected before storage (images themselves are never kept). */
-export async function getModerationEvents(limit = 50) {
+/**
+ * Moderation log: uploads and posts the filters rejected before storage (the
+ * content itself is never kept) and every human moderator action.
+ */
+export async function getModerationEvents(limit = 100) {
   const db = await getDb();
   const rows = await db
     .select({

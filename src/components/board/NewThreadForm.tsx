@@ -104,29 +104,39 @@ export function NewThreadForm({
         </button>
       </div>
       <div className="grid gap-3 sm:grid-cols-[1fr_12rem_9rem]">
-        <input
-          value={subject}
-          onChange={(e) => setSubject(e.target.value)}
-          maxLength={LIMITS.subject}
-          placeholder="Subject"
-          className="field"
-        />
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={LIMITS.name}
-          placeholder="Anonymous  (name#trip)"
-          className="field"
-          autoComplete="off"
-        />
-        <select value={tag} onChange={(e) => setTag(e.target.value)} className="field">
-          <option value="">No tag</option>
-          {tags.map((t) => (
-            <option key={t} value={t}>{t}</option>
-          ))}
-        </select>
+        <label className="block space-y-1">
+          <span className="font-pixel block text-[10px] uppercase text-muted">Subject</span>
+          <input
+            value={subject}
+            onChange={(e) => setSubject(e.target.value)}
+            maxLength={LIMITS.subject}
+            className="field w-full"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="font-pixel block text-[10px] uppercase text-muted">Name (optional)</span>
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={LIMITS.name}
+            placeholder="Anonymous  (name#trip)"
+            className="field w-full"
+            autoComplete="off"
+          />
+        </label>
+        <label className="block space-y-1">
+          <span className="font-pixel block text-[10px] uppercase text-muted">Tag</span>
+          <select value={tag} onChange={(e) => setTag(e.target.value)} className="field w-full">
+            <option value="">No tag</option>
+            {tags.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
+        </label>
       </div>
+      <label htmlFor="new-thread-body" className="font-pixel block text-[10px] uppercase text-muted">Post</label>
       <textarea
+        id="new-thread-body"
         value={body}
         onChange={(e) => setBody(e.target.value)}
         onPaste={(e) => {
@@ -138,7 +148,7 @@ export function NewThreadForm({
         }}
         maxLength={LIMITS.body}
         rows={5}
-        placeholder="What's on your mind? >greentext and >>123 quotes work."
+        placeholder=">greentext and >>123 quotes work."
         className="field w-full resize-y"
       />
       <div className="flex flex-wrap items-center justify-between gap-3">

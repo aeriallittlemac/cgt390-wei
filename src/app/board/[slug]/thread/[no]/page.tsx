@@ -8,6 +8,8 @@ import { ThreadView } from "@/components/board/ThreadView";
 
 export const dynamic = "force-dynamic";
 
+const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://cgt390-wei.vercel.app";
+
 type Props = { params: Promise<{ slug: string; no: string }> };
 
 function parseNo(raw: string): number | null {
@@ -27,6 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${title} - /${board.slug}/`,
     description: op?.body.slice(0, 160),
+    alternates: { canonical: `/board/${board.slug}/thread/${opNo}` },
   };
 }
 
@@ -44,9 +47,33 @@ export default async function ThreadPage({ params }: Props) {
     notFound();
   }
 
+  // Structured data so search engines and AI answer engines can read the thread
+  // as a forum discussion. Posts are anonymous, so no author names.
+  const op = thread.posts[0];
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "DiscussionForumPosting",
+    headline: (thread.subject || op?.body || "Thread " + opNo).slice(0, 110),
+    text: op?.body.slice(0, 500),
+    datePublished: op?.createdAt,
+    url: `${SITE}/board/${board.slug}/thread/${opNo}`,
+    author: { "@type": "Person", name: "Anonymous" },
+    interactionStatistic: {
+      "@type": "InteractionCounter",
+      interactionType: "https://schema.org/CommentAction",
+      userInteractionCount: thread.replyCount,
+    },
+    isPartOf: { "@type": "WebPage", name: board.name, url: `${SITE}/board/${board.slug}` },
+  };
+
   return (
     <div {...boardTheme(board.theme)} className="space-y-4">
-      <nav className="flex items-center gap-2 text-sm text-muted">
+      <script
+        type="application/ld+json"
+        // JSON.stringify output with "<" escaped, so post text can't close the tag.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-muted">
         <Link href={`/board/${board.slug}`} className="btn btn-sm">
           ← /{board.slug}/ catalog
         </Link>

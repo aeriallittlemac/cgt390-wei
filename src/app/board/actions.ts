@@ -9,7 +9,8 @@ import { boards, moderationEvents, posts, threads, verifiedTripcodes } from "@/d
 import { parseNameField, posterIdentity } from "@/lib/board/identity";
 import { ImageError, processImage, type ProcessedImage } from "@/lib/board/images";
 import { newMediaBase, putHeld, putPublic, uploadsAvailable } from "@/lib/board/storage";
-import { aiConfigured, screenImage } from "@/lib/moderation/screen";
+import { aiConfigured, screenImage, type Screening } from "@/lib/moderation/screen";
+import { checkText, type FilterResult } from "@/lib/moderation/text-filter";
 import { classifyImage } from "@/lib/moderation/nsfw";
 import { screenPostText } from "@/lib/moderation/posts";
 import { LIMITS } from "@/lib/board/format";
@@ -55,6 +56,29 @@ const threadSchema = z.object({
 
 function fail(error: string): PostState {
   return { ok: false, error, nonce: Date.now() };
+}
+
+/**
+ * Local word filter (lib/moderation/text-filter.ts). A block is logged without
+ * the post's text, so the log never stores the slur or the personal info.
+ */
+async function filterText(boardId: string, posterHash: string, ...parts: string[]) {
+  const result = checkText(...parts);
+  if (result.action === "block") {
+    const db = await getDb();
+    await db.insert(moderationEvents).values({
+      kind: "text_blocked",
+      boardId,
+      posterHash,
+      category: result.category,
+      detail: result.reason,
+    });
+  }
+  return result;
+}
+
+function filterScreening(r: FilterResult): Screening | null {
+  return r.action === "flag" ? { verdict: "flag", category: r.category, reason: r.reason } : null;
 }
 
 /** FormData → plain object. Missing fields become `undefined` so zod defaults apply. */
@@ -187,6 +211,9 @@ export async function createReply(_prev: PostState, fd: FormData): Promise<PostS
   const wait = await cooldownLeft(id.posterHash, COOLDOWN_REPLY_S, false);
   if (wait > 0) return fail(`Slow down. You can post again in ${wait}s.`);
 
+  const filtered = await filterText(board.id, id.posterHash, input.name.split("#")[0]!, body);
+  if (filtered.action === "block") return fail(filtered.message);
+
   let prepared;
   try {
     prepared = await prepareImage(input.image, {
@@ -245,7 +272,7 @@ export async function createReply(_prev: PostState, fd: FormData): Promise<PostS
   }
 
   // Text screening runs after the response is sent, so posting stays fast.
-  after(() => screenPostText(postNo, prepared?.screening ?? null));
+  after(() => screenPostText(postNo, prepared?.screening ?? null, filterScreening(filtered)));
 
   revalidatePath(`/board/${board.slug}`);
   revalidatePath(`/board/${board.slug}/thread/${input.opNo}`);
@@ -274,6 +301,9 @@ export async function createThread(_prev: PostState, fd: FormData): Promise<Post
   const id = await posterIdentity();
   const wait = await cooldownLeft(id.posterHash, COOLDOWN_THREAD_S, true);
   if (wait > 0) return fail(`You can start another thread in ${wait}s.`);
+
+  const filtered = await filterText(board.id, id.posterHash, input.name.split("#")[0]!, subject, body);
+  if (filtered.action === "block") return fail(filtered.message);
 
   let prepared;
   try {
@@ -339,7 +369,7 @@ export async function createThread(_prev: PostState, fd: FormData): Promise<Post
     return op!.no;
   });
 
-  after(() => screenPostText(opNo, prepared?.screening ?? null));
+  after(() => screenPostText(opNo, prepared?.screening ?? null, filterScreening(filtered)));
 
   revalidatePath(`/board/${board.slug}`);
   revalidatePath("/");

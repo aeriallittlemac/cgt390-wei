@@ -27,7 +27,7 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
   through NSFW.js, a nudity classifier that runs on the site's own server (no account, no
   bill). Clearly explicit images are rejected; unsure ones are posted and listed in the
   review queue (`NSFW_HOLD_UNSURE=1` hides them until approved). It only detects sexual
-  content: not gore, hate symbols, or illegal material, and text isn't screened.
+  content: not gore, hate symbols, or illegal material. Text gets the word filter only.
 - ✅ **Game look:** styled after the game's main menu. Title art header, boards as the
   menu's tilted playing cards, the white swoosh page transition, room art panning behind
   board titles, and character portraits (`public/game/`, copied from the game's sprites)
@@ -39,10 +39,24 @@ See [`PLAN.md`](./PLAN.md) for scope, data model, and milestones.
   search over posts and thread titles (live and archived) with board, tag, and
   live/archive filters, plus search by image (exact file, or resized/re-saved/mirrored
   copies by dHash; the uploaded image isn't stored).
-- ✅ **Ask the archive (`/ask`):** questions are answered by Claude from the board's own
-  posts (full-text retrieval of the best-matching posts), with `>>No.` citations linked to
-  the posts. 5 questions per poster per 10 minutes, `CHAT_DAILY_LIMIT` per day site-wide;
-  off without `ANTHROPIC_API_KEY`. Questions aren't stored.
+- ✅ **Ask the archive (`/ask`):** questions are answered by a model on Purdue's GenAI
+  Studio from the board's own posts (full-text retrieval of the best-matching posts), with
+  `>>No.` citations linked to the posts. The model has no tools: it can only read the
+  posts it's handed. 5 questions per poster per 10 minutes, `CHAT_DAILY_LIMIT` per day
+  site-wide; off without `GENAI_STUDIO_API_KEY`. Questions aren't stored, and questions
+  containing personal info are refused before they leave the site.
+- ✅ **Word filter (free, always on):** every post's name, subject, and body is checked
+  locally before it's saved. Slurs, emails/phone numbers/street addresses, link floods
+  (4+ links), and keyboard-mash spam are refused with a message saying what to fix; threats
+  and "kys" are posted but sent to the review queue. Blocks are logged without the text.
+- ✅ **Moderation log:** every delete, approve, restore, and blocklist change (who, which
+  post, when) plus filter rejections, on `/admin` (append-only).
+- ✅ **Accessibility pass (WCAG 2.2-informed):** skip link, visible focus ring, persistent
+  form labels, 4.5:1 text contrast, pause button on the panning room art, glow stops after
+  3 pulses, reduced-motion support, 24px+ nav targets.
+- ✅ **SEO:** per-page titles and descriptions, `robots.txt`, `sitemap.xml`, noindex on
+  account/admin pages and search results, canonical thread URLs, `DiscussionForumPosting`
+  JSON-LD on threads. Security headers (no framing, nosniff, referrer policy).
 - ✅ **Governance:** rules at `/rules` and on each board; janitors (`JANITOR_USERNAMES`)
   work the review queue (approve, delete, restore) while the blocklist and layout editor
   stay admin-only.
@@ -83,8 +97,10 @@ npm run dev              # http://localhost:3000
    - `JANITOR_USERNAMES`: comma-separated janitor usernames (review queue only).
    - `ANTHROPIC_API_KEY`: turns on AI screening. Set a monthly spend limit in the Claude
      Console. `MODERATION_MODEL` overrides the model (default `claude-opus-5-5`;
-     `claude-haiku-5-5` is cheaper). The same key turns on Ask the archive; `CHAT_MODEL`
-     overrides its model and `CHAT_DAILY_LIMIT` caps questions per day (default 500).
+     `claude-haiku-5-5` is cheaper).
+   - `GENAI_STUDIO_API_KEY`: turns on Ask the archive. Create it at genai.rcac.purdue.edu
+     (avatar → Settings → Account → API Keys). `GENAI_STUDIO_MODEL` picks the model
+     (default `gpt-oss:120b`); `CHAT_DAILY_LIMIT` caps questions per day (default 500).
    - `POSTER_HASH_SALT` / `TRIPCODE_SALT`: optional, otherwise derived from the DB URL.
    - `CSAM_HASH_MATCHING`: set once uploads are checked against a known-CSAM hash
      database (PhotoDNA, Cloudflare CSAM Scanning Tool). Until then `/admin` shows a warning.

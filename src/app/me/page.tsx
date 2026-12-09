@@ -3,7 +3,7 @@ import { getViewer } from "@/lib/auth/session";
 import { getAccountPosts } from "@/lib/board/queries";
 import { PostList } from "@/components/account/PostList";
 
-export const metadata = { title: "My posts" };
+export const metadata = { title: "My posts", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function MyPostsPage() {

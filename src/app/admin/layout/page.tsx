@@ -4,7 +4,7 @@ import { getViewer } from "@/lib/auth/session";
 import { getLayout } from "@/lib/site/layout";
 import { LayoutEditor } from "@/components/admin/LayoutEditor";
 
-export const metadata = { title: "Character layout" };
+export const metadata = { title: "Character layout", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function LayoutPage() {

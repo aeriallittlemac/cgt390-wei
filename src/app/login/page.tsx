@@ -5,7 +5,7 @@ import { GameScene } from "@/components/game/Dialogue";
 import { randomCharacter } from "@/components/game/characters";
 import { getLayout } from "@/lib/site/layout";
 
-export const metadata = { title: "Sign in" };
+export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
 type Props = { searchParams: Promise<{ next?: string }> };
 

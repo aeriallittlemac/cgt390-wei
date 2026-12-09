@@ -19,7 +19,12 @@ const SCOPES: { value: SearchScope; label: string }[] = [
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const q = (await searchParams).q?.trim();
-  return { title: q ? `Search: ${q.slice(0, 60)}` : "Search" };
+  return {
+    title: q ? `Search: ${q.slice(0, 60)}` : "Search",
+    description: "Search every post and thread title on the I Wanna Be Board, live and archived, or search by image.",
+    // Result pages for arbitrary queries are thin duplicates; keep only the empty search page indexable.
+    ...(q ? { robots: { index: false, follow: true } } : {}),
+  };
 }
 
 export default async function SearchPage({ searchParams }: Props) {

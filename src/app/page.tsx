@@ -56,7 +56,7 @@ export default async function HomePage() {
                 >
                   <div className="flex flex-wrap items-baseline gap-x-3">
                     <h2 className={`text-base uppercase sm:text-lg ${i % 2 ? "text-card-blue" : "text-card-ink"}`}>{b.name}</h2>
-                    <span className="font-mono text-xs text-black/55">/{b.slug}/</span>
+                    <span className="font-mono text-xs text-black/70">/{b.slug}/</span>
                   </div>
                   <p className="line-clamp-1 text-sm text-black/75">{b.description}</p>
                   <p className="mt-1 flex flex-wrap gap-x-3 font-mono text-[0.68rem] text-black/60">

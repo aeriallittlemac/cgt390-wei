@@ -54,14 +54,15 @@ export function PostCard({
           <span className="font-mono text-muted">No.{post.no}</span>
         ) : (
           <span className="font-mono text-muted">
-            <a href={`#p${post.no}`} onClick={(e) => { e.preventDefault(); ctx.jumpTo(post.no); }} className="hover:text-text">
+            <a href={`#p${post.no}`} onClick={(e) => { e.preventDefault(); ctx.jumpTo(post.no); }} className="inline-flex min-h-6 items-center hover:text-text">
               No.
             </a>
             <button
               type="button"
               onClick={() => ctx.quote(post.no)}
               title="Reply to this post"
-              className="hover:text-accent"
+              aria-label={`Reply to post ${post.no}`}
+              className="inline-flex min-h-6 min-w-6 items-center justify-center hover:text-accent"
             >
               {post.no}
             </button>
@@ -113,12 +114,16 @@ export function PostCard({
               src={expanded ? post.image.url : post.image.thumbUrl}
               alt={post.image.name}
               loading="lazy"
+              decoding="async"
+              // Real dimensions let the browser reserve the box before the image loads (no layout shift / CLS).
+              width={post.image.width || undefined}
+              height={post.image.height || undefined}
               className={
                 expanded
-                  ? "max-h-[85vh] max-w-full cursor-zoom-out rounded"
+                  ? "h-auto max-h-[85vh] w-auto max-w-full cursor-zoom-out rounded"
                   : preview
-                    ? "max-h-32 max-w-32 rounded"
-                    : "max-h-[250px] max-w-full rounded sm:max-w-[250px]"
+                    ? "h-auto max-h-32 w-auto max-w-32 rounded"
+                    : "h-auto max-h-[250px] w-auto max-w-full rounded sm:max-w-[250px]"
               }
             />
           </button>

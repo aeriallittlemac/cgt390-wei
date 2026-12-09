@@ -2,7 +2,7 @@ import Link from "next/link";
 import { listBoards } from "@/lib/board/queries";
 import { BOARD_RULES, ENFORCEMENT, SITE_RULES } from "@/lib/moderation/rules";
 
-export const metadata = { title: "Rules" };
+export const metadata = { title: "Rules", description: "Site-wide and per-board rules for the I Wanna Be Board, and what moderators do when a post breaks them." };
 export const dynamic = "force-dynamic";
 
 export default async function RulesPage() {

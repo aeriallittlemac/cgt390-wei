@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/db";
-import { bannedImages, posts } from "@/db/schema";
+import { bannedImages, moderationEvents, posts } from "@/db/schema";
 import { getViewer } from "@/lib/auth/session";
 import { usableDhash } from "@/lib/board/blocklist";
 import {
@@ -34,6 +34,20 @@ async function requireAdmin() {
 async function requireMod() {
   const viewer = await getViewer();
   return viewer?.isMod ? viewer : null;
+}
+
+/**
+ * Append-only change log for human moderation (shown on /admin to admins).
+ * Records who acted, on which post, and when; never the post's text.
+ */
+async function logAction(kind: string, by: { username: string }, post: ModPost | null, extra = "") {
+  const db = await getDb();
+  await db.insert(moderationEvents).values({
+    kind,
+    detail: (post ? "/" + post.boardSlug + "/ >>" + post.id + " " : "") + "by " + by.username + (extra ? " · " + extra : ""),
+    boardId: null,
+    category: post?.isOp ? "thread" : post ? "reply" : null,
+  });
 }
 
 const validNo = (no: unknown): no is number => Number.isSafeInteger(no) && (no as number) > 0;
@@ -73,6 +87,7 @@ export async function deletePost(no: number, opts: { blockImage?: boolean } = {}
   }
   if (!post.deletedAt) await softDelete(post, admin.id);
   await markReviewed(post.id, admin.id);
+  await logAction("mod_delete", admin, post, opts?.blockImage ? "image blocked" : "");
 
   refreshBoard(post.boardSlug);
   return { ok: true, wasOp: post.isOp, boardSlug: post.boardSlug };
@@ -94,6 +109,7 @@ export async function approvePost(no: number): Promise<ModResult> {
   }
   if (post.deletedAt && post.deletedBy === null) await undelete(post);
   await markReviewed(post.id, admin.id);
+  await logAction("mod_approve", admin, post);
 
   refreshBoard(post.boardSlug);
   return { ok: true, wasOp: post.isOp, boardSlug: post.boardSlug };
@@ -107,6 +123,7 @@ export async function blockPostImage(no: number): Promise<Simple> {
   const post = await findPost(no);
   if (!post) return { ok: false, error: "That post doesn't exist." };
   if (!(await addToBlocklist(post, admin.id))) return { ok: false, error: "That post has no image." };
+  await logAction("mod_block_image", admin, post);
   return { ok: true };
 }
 
@@ -117,6 +134,7 @@ export async function unblockImage(id: number): Promise<Simple> {
   if (!validNo(id)) return { ok: false, error: "Invalid entry." };
   const db = await getDb();
   await db.delete(bannedImages).where(eq(bannedImages.id, id));
+  await logAction("mod_unblock_image", admin, null, "blocklist entry " + id);
   revalidatePath("/admin");
   return { ok: true };
 }
@@ -130,6 +148,7 @@ export async function restorePost(no: number): Promise<ModResult> {
   if (!post) return { ok: false, error: "That post doesn't exist." };
   if (post.deletedAt) await undelete(post);
   await markReviewed(post.id, admin.id);
+  await logAction("mod_restore", admin, post);
 
   refreshBoard(post.boardSlug);
   return { ok: true, wasOp: post.isOp, boardSlug: post.boardSlug };

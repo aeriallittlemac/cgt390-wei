@@ -156,11 +156,17 @@ export async function saveScreening(postId: number, s: Screening) {
  * - remove → soft-deleted by the AI filter, queued so a human can restore it
  * - flag / refused → queued for review
  * An unsure image verdict also queues the post (its image may already be public).
+ * A flag from the local word filter (text-filter.ts) queues it too, AI or not.
  */
-export async function screenPostText(postNo: number, imageScreening: Screening | null) {
+export async function screenPostText(
+  postNo: number,
+  imageScreening: Screening | null,
+  filterFlag: Screening | null = null,
+) {
   const post = await findPost(postNo);
   if (!post) return;
-  const text = await screenText(post.boardSlug, post.isOp ? post.subject : "", post.body);
+  const ai = await screenText(post.boardSlug, post.isOp ? post.subject : "", post.body);
+  const text = worse(filterFlag, ai)!;
   const result = worse(imageScreening, text.verdict === "skipped" && imageScreening ? null : text)!;
   await saveScreening(post.id, result);
 

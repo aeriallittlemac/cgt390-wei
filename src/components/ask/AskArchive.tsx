@@ -24,6 +24,7 @@ function Cited({ text, sources }: { text: string; sources: NonNullable<AskState[
           <Link
             key={i}
             href={`/board/${s.boardSlug}/thread/${s.opNo}#p${s.no}`}
+            aria-label={`Source: post ${s.no} on /${s.boardSlug}/`}
             className="font-mono text-accent underline decoration-dotted hover:text-white"
           >
             {part}
@@ -95,9 +96,14 @@ export function AskArchive({ c, enabled }: { c: Character; enabled: boolean }) {
           ) : state.error ? (
             <span className="text-danger">{state.error}</span>
           ) : answered ? (
-            <p className="whitespace-pre-line">
-              <Cited text={state.answer!} sources={state.sources ?? []} />
-            </p>
+            <>
+              <p className="whitespace-pre-line">
+                <Cited text={state.answer!} sources={state.sources ?? []} />
+              </p>
+              {state.sources && state.sources.length > 0 && (
+                <p className="mt-2 text-xs text-faint">AI-written summary. Check the sources below.</p>
+              )}
+            </>
           ) : (
             "Ask me anything about the game. I'll answer from what people have posted here, and show you where they said it."
           )}

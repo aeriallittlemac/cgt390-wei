@@ -15,7 +15,18 @@ import { BlockedImageList } from "@/components/account/BlockedImageList";
 import { ReviewQueue } from "@/components/account/ReviewQueue";
 import { RelativeTime } from "@/components/board/RelativeTime";
 
-export const metadata = { title: "Moderation" };
+export const metadata = { title: "Moderation", robots: { index: false, follow: false } };
+
+const EVENT_LABELS: Record<string, string> = {
+  image_rejected: "image rejected",
+  image_refused: "AI declined to review image",
+  text_blocked: "post blocked by word filter",
+  mod_delete: "deleted",
+  mod_approve: "approved",
+  mod_restore: "restored",
+  mod_block_image: "image blocked",
+  mod_unblock_image: "image unblocked",
+};
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
@@ -52,7 +63,7 @@ export default async function AdminPage() {
   }
   if (admin && !aiConfigured()) {
     warnings.push(
-      <>Claude screening is off (<code>ANTHROPIC_API_KEY</code> isn&apos;t set), so images go through the free on-server nudity detector: explicit ones are rejected, and unsure ones are posted and listed in the review queue (set <code>NSFW_HOLD_UNSURE=1</code> to hide them until you approve). It doesn&apos;t catch gore or other rule-breaking images, and text isn&apos;t screened; reports still work.</>,
+      <>Claude screening is off (<code>ANTHROPIC_API_KEY</code> isn&apos;t set), so images go through the free on-server nudity detector: explicit ones are rejected, and unsure ones are posted and listed in the review queue (set <code>NSFW_HOLD_UNSURE=1</code> to hide them until you approve). It doesn&apos;t catch gore or other rule-breaking images. Text only goes through the local word filter (slurs, personal info, link spam); reports still work.</>,
     );
   }
   if (admin && !process.env.CSAM_HASH_MATCHING) {
@@ -129,10 +140,11 @@ export default async function AdminPage() {
 
       <section className="space-y-3">
         <div>
-          <h2 className="font-semibold">Rejected uploads</h2>
+          <h2 className="font-semibold">Moderation log</h2>
           <p className="max-w-prose text-xs text-muted">
-            Images the AI screener rejected before they were stored. The images themselves are
-            never kept.
+            Every delete, approve, restore, and blocklist change by a moderator, plus images and
+            posts the filters rejected before they were saved. The log is append-only and never
+            stores the rejected images or text.
           </p>
         </div>
         {events.length === 0 ? (
@@ -143,8 +155,8 @@ export default async function AdminPage() {
           <ul className="tbox divide-y divide-line overflow-hidden text-xs">
             {events.map((e) => (
               <li key={e.id} className="flex flex-wrap gap-x-3 gap-y-1 p-3 text-faint">
-                <span className="font-mono text-accent">/{e.boardSlug ?? "?"}/</span>
-                <span className="text-danger">{e.kind === "image_refused" ? "AI declined to review" : "rejected"}</span>
+                {e.boardSlug && <span className="font-mono text-accent">/{e.boardSlug}/</span>}
+                <span className="text-danger">{EVENT_LABELS[e.kind] ?? e.kind.replaceAll("_", " ")}</span>
                 {e.category && <span className="text-text">{e.category.replaceAll("_", " ")}</span>}
                 <RelativeTime iso={e.createdAt} />
                 {e.detail && <span className="basis-full text-muted">{e.detail}</span>}

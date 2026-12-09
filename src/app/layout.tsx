@@ -18,7 +18,10 @@ export const metadata: Metadata = {
     default: "I Wanna Be Board",
     template: "%s · I Wanna Be Board",
   },
-  description: "Anonymous imageboard for the I Wanna Be community. No account needed.",
+  description:
+    "Anonymous message board for players of the indie game I Wanna Be: tips, secrets, speedruns, and fan art. No account needed.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://cgt390-wei.vercel.app"),
+  openGraph: { siteName: "I Wanna Be Board", type: "website" },
 };
 
 // Google Analytics: production deploy only, so local dev and Vercel preview
@@ -36,6 +39,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={pixelify.variable}>
       <body>
+        <a href="#main" className="skip-link">Skip to content</a>
         <div className="flex min-h-screen flex-col">
           <header className="sticky top-0 z-30 border-b-[3px] border-panel-edge bg-panel/95 text-white backdrop-blur">
             <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2">
@@ -44,7 +48,7 @@ export default async function RootLayout({
                 <img src="/game/logo.png" alt="" width={72} height={40} className="h-10 w-auto" />
                 <span className="font-pixel hidden text-sm uppercase text-white/90 sm:inline">Board</span>
               </Link>
-              <nav className="font-pixel flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-xs uppercase text-white/70">
+              <nav aria-label="Main" className="site-nav font-pixel flex flex-wrap items-center justify-end gap-x-4 text-xs uppercase text-white/80">
                 <Link href="/" className="hover:text-white">Boards</Link>
                 <Link href="/search" className="hover:text-white">Search</Link>
                 <Link href="/ask" className="hover:text-white">Ask</Link>
@@ -58,7 +62,7 @@ export default async function RootLayout({
                       </Link>
                     )}
                     <form action={signOut} className="flex items-center gap-2">
-                      <span className="hidden normal-case text-white/40 sm:inline">{viewer.username}</span>
+                      <span className="hidden normal-case text-white/60 sm:inline">{viewer.username}</span>
                       <button type="submit" className="uppercase hover:text-white">Sign out</button>
                     </form>
                   </>
@@ -70,7 +74,7 @@ export default async function RootLayout({
           </header>
           <Cameos layout={layout} />
           <CharacterDodge />
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
+          <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 focus:outline-none">{children}</main>
           <footer className="border-t border-line py-5 text-center text-xs text-faint">
             No account needed. Posts are public and archived; signing in only lets you find your own.{" "}
             <Link href="/rules" className="underline hover:text-text">Rules</Link>
@@ -79,7 +83,7 @@ export default async function RootLayout({
             <br />
             {aiConfigured()
               ? "Posts and images are screened by an AI service (Anthropic) to catch rule-breaking content."
-              : "Images are checked on our server for explicit content before they're posted."}
+              : "Images are checked on our server for explicit content, and posts pass a word filter, before they go up."}
           </footer>
         </div>
       </body>

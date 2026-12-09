@@ -12,7 +12,10 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const board = await getBoard((await params).slug);
-  return { title: board ? `/${board.slug}/ archive` : "Board not found" };
+  return {
+    title: board ? `/${board.slug}/ archive` : "Board not found",
+    description: board ? `Read-only archive of older ${board.name} threads on the I Wanna Be Board.` : undefined,
+  };
 }
 
 export default async function ArchivePage({ params }: Props) {

@@ -6,6 +6,7 @@ import { chatQuestions } from "@/db/schema";
 import { posterIdentity } from "@/lib/board/identity";
 import { postsForQuestion } from "@/lib/board/queries";
 import { answerQuestion } from "@/lib/chat/ask";
+import { checkText } from "@/lib/moderation/text-filter";
 
 export type AskState = {
   ok: boolean;
@@ -28,6 +29,18 @@ const fail = (error: string, question?: string): AskState => ({ ok: false, error
 export async function askArchive(_prev: AskState, fd: FormData): Promise<AskState> {
   const question = String(fd.get("question") ?? "").trim().slice(0, 300);
   if (question.length < 3) return fail("Ask a question (a few words is enough).");
+  // Questions go to an outside service (GenAI Studio), so personal info and slurs never leave the site.
+  const filtered = checkText(question);
+  if (filtered.action === "block") {
+    return fail(
+      filtered.category === "personal_info"
+        ? "Don't include emails, phone numbers, or addresses in your question. Remove it and try again."
+        : filtered.category === "hate"
+          ? "Slurs aren't allowed here. Rephrase your question."
+          : "That doesn't look like a question. Try asking in plain words.",
+      question,
+    );
+  }
 
   const db = await getDb();
   const id = await posterIdentity();

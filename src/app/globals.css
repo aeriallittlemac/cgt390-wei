@@ -14,7 +14,7 @@
   --line: #2a3760;
   --text: #eef2fb;
   --muted: #9eabc9;
-  --faint: #6a789e;
+  --faint: #8290b5; /* 5.4:1 on --surface (WCAG AA) */
   --accent: #6b9bea;
   --accent-alt: #b9d3f7;
   --green: #8fcf6a;
@@ -38,7 +38,7 @@
     --line: #c3cee6;
     --text: #141a2e;
     --muted: #4c5878;
-    --faint: #7a86a6;
+    --faint: #5d6886; /* 5.5:1 on white */
     --accent: #2f5fae;
     --accent-alt: #1d4a8c;
     --green: #3f7d22;
@@ -348,7 +348,8 @@ h1, h2, h3, .font-mono {
   50% { box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.35), 0 0 0 6px #8fb4f0, 0 0 24px 6px rgba(107, 155, 234, 0.45); }
 }
 .trending-glow {
-  animation: trending-glow 1.6s ease-in-out infinite;
+  /* Three pulses (under 5 s), then it stays lit: no endless blinking (WCAG 2.2.2). */
+  animation: trending-glow 1.6s ease-in-out 3;
 }
 
 /* The room art panning past behind the title, as on the main menu. */
@@ -388,6 +389,47 @@ h1, h2, h3, .font-mono {
   .swoosh { display: none; }
   .loading-in { animation: none; }
   .page-in, .game-card, .room-pan, .trending-glow, .expr-alt, .slide-from-left, .slide-from-right { animation: none; }
+}
+
+/* ---- Accessibility --------------------------------------------------------- */
+
+/* A visible keyboard focus ring everywhere (WCAG 2.4.7 / 2.4.11). */
+:focus-visible {
+  outline: 3px solid #ffd34d;
+  outline-offset: 2px;
+}
+.field:focus-visible {
+  outline: 3px solid #ffd34d;
+}
+
+/* Skip link: hidden until focused with Tab. */
+.skip-link {
+  position: absolute;
+  left: 0.5rem;
+  top: -4rem;
+  z-index: 100;
+  background: #000;
+  color: #fff;
+  padding: 0.5rem 0.9rem;
+  border: 2px solid #ffd34d;
+  font-family: var(--font-pixel);
+  font-size: 0.8rem;
+}
+.skip-link:focus {
+  top: 0.5rem;
+}
+
+/* Header links: at least 24px tall touch targets (WCAG 2.5.8). */
+.site-nav a,
+.site-nav button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+}
+
+/* Paused by the room-art pause button. */
+.room-pan.is-paused {
+  animation-play-state: paused;
 }
 
 /* Post anchor targets: don't hide under the sticky header. */
